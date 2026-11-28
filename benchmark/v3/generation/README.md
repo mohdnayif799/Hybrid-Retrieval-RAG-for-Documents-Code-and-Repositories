@@ -12,6 +12,28 @@ grades every answer with an LLM judge.
 > it is a **cross-model check** (Claude's labels vs the Gemini judge), not
 > human validation.
 
+## What the judge check says about the judge
+
+The cross-model check, `results/judge_check_labels_dev.json`:
+
+| field | agreement | kappa |
+|---|---|---|
+| refused | 20/20 | 1.00 |
+| correct | 18/20 | 0.85 |
+| grounded | 20/20 | 1.00 |
+| length_fit | 17/20 | −0.07 |
+
+Read the judge's numbers with these caveats:
+1. **`correct` leans lenient.** Both disagreements (dex-03, par-02) were
+   partial → yes, so absolute correct_yes rates are likely slightly high.
+   Comparisons between prompt versions still hold, because the same judge
+   scored all of them.
+2. **`length_fit` is no better than chance** (kappa −0.07). Do not use it for
+   Phase 5 decisions; Phase 5 needs its own length check.
+3. **`grounded` was not tested on ungrounded answers.** None of the 20 was
+   ungrounded, so the 100% says nothing about whether the judge catches
+   unsupported claims.
+
 ## What one question goes through
 
 1. **The production chain, unchanged.**

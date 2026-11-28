@@ -657,6 +657,11 @@ dev, list_all coverage is 69.0% @5 and 90.5% @20, and multi-part all-parts@5 is
 
 ## Phase 5: Answer length by intent
 
+> **Note (2026-11-28):** the judge's `length_fit` agreed with the cross-model
+> check no better than chance (kappa −0.07). Phase 5 must not decide on it.
+> It needs its own length check, for example word-count targets per intent
+> verified against labelled examples.
+
 **Goal.** Answer length follows the intent: short facts, complete lists,
 moderate explanations, structured summaries.
 

@@ -649,4 +649,32 @@ as a cross-model check everywhere:
 The merge decision for PR #10 uses the 80% bar on `correct` and `grounded`
 against these labels, as you decided. A human check remains open.
 
-The agreement numbers are recorded here once the labels file is on the branch.
+**Result** (results/judge_check_labels_dev.json, labeler `claude-ai`,
+recomputed from it and dev.json; 20 dev questions: 3 multi_hop, 4
+paraphrase, 3 keyword, 2 exact_identifier, 2 list_all, 2 misspelled,
+1 repo_identity, 3 unanswerable):
+
+| field | agreement | Cohen's kappa | disagreements (Claude label → judge) |
+|---|---|---|---|
+| refused | 20/20 | 1.00 | none |
+| correct | 18/20 (90%) | 0.85 | dex-03, par-02: partial → yes (judge more lenient) |
+| grounded | 20/20 | 1.00 | none |
+| length_fit | 17/20 (85%) | −0.07 | lit-08, par-02: too_short → right; lst-05: right → too_short |
+
+**The 80% bar on correct and grounded passes**, as a cross-model check.
+
+**Caveats:**
+1. **On `correct`, the judge leans lenient.** Both disagreements are
+   partial → yes, so absolute correct_yes rates are likely slightly high.
+   Comparisons between prompt versions still hold, because the same judge
+   scored all of them.
+2. **`length_fit` agreement is no better than chance** (kappa −0.07; the raw
+   85% comes from nearly every answer being labelled "right"). Don't use the
+   judge's length_fit for Phase 5 decisions. Phase 5 needs its own length
+   check.
+3. **The grounded agreement does not test detection.** None of the 20
+   answers was labelled ungrounded by either model (15 grounded, 5 not
+   applicable). The 100% shows the two agree on grounded answers, not that
+   the judge catches ungrounded ones. The lst-05 disagreement between the
+   judge and the item check (Phase 2b) is the only evidence so far on that
+   point.
