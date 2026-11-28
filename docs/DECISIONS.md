@@ -8,7 +8,7 @@ frozen into a 70/30 dev/holdout split before anything was scored.
 Decisions were made on **dev** (113 answerable queries). **Holdout** (49) was
 scored once, after the configuration was fixed, to confirm. Differences are
 paired, with 95% bootstrap intervals; `*` means the interval excludes 0. Full
-tables are in [`benchmark/v3/RESULTS.md`](../benchmark/v3/RESULTS.md).
+tables are in [`benchmark/v3/RESULTS_phase12.md`](../benchmark/v3/RESULTS_phase12.md).
 
 ## Phase 1+2 (2026-11): candidate pool + cross-encoder reranker
 

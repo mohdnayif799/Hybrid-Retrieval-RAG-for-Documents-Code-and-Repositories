@@ -463,7 +463,7 @@ Documents and repositories can be combined in one chat.
 > | Hit@5 | 73.5 → 81.4 (+8.0 [+1.8, +15.0]) | 73.5 → 89.8 (+16.3 [+6.1, +28.6]) |
 > | MRR@5 | 52.6 → 64.4 (+11.8 [+5.3, +18.1]) | 56.0 → 69.9 (+13.9 [+3.2, +24.8]) |
 >
-> Full tables: [`benchmark/v3/RESULTS.md`](benchmark/v3/RESULTS.md); reasons:
+> Full tables: [`benchmark/v3/RESULTS_phase12.md`](benchmark/v3/RESULTS_phase12.md); reasons:
 > [docs/DECISIONS.md](docs/DECISIONS.md). The v2 figures below predate the README
 > pin and the v3 changes and are kept for the record.
 

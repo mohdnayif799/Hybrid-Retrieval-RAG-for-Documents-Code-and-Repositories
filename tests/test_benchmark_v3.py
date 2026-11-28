@@ -343,17 +343,29 @@ def test_scoring_refuses_unfrozen_set_without_flag(monkeypatch, tmp_path):
 # ── freshness of committed results ──────────────────────────────────────────
 
 def test_committed_v3_results_match_the_code():
-    """Committed results must come from the committed retrieval code and query set."""
+    """
+    Committed dev results must come from the committed retrieval code and
+    query set.
+
+    Between v4 Phase 3 and Phase 6 this checks the DEV-ONLY results
+    (results_dev.json, `python -m benchmark.v3.evaluate --split dev`): a
+    retrieval change must not force a re-run that would also score holdout.
+    PR #6's full results, which include holdout's first look, are kept
+    unchanged as results_phase12.json and are not checked here. Holdout's
+    second and final look comes in Phase 6.
+    """
     from benchmark.v3 import evaluate as E
 
-    if not os.path.exists(E.RESULTS_PATH):
-        pytest.skip("no committed v3 results yet")
-    with open(E.RESULTS_PATH, encoding="utf-8") as handle:
-        recorded = json.load(handle)["fingerprint"]
-    stale = [path for path, digest in E.fingerprint().items() if recorded.get(path) != digest]
+    if not os.path.exists(E.DEV_RESULTS_PATH):
+        pytest.skip("no committed dev results yet")
+    with open(E.DEV_RESULTS_PATH, encoding="utf-8") as handle:
+        recorded = json.load(handle)
+    assert recorded["scored_split"] == "dev", "results_dev.json must hold the dev split only"
+    stale = [path for path, digest in E.fingerprint().items()
+             if recorded["fingerprint"].get(path) != digest]
     assert not stale, (
-        f"benchmark/v3/results.json is stale for {stale}: re-run "
-        "`python -m benchmark.v3.evaluate` and commit the new results")
+        f"benchmark/v3/results_dev.json is stale for {stale}: re-run "
+        "`python -m benchmark.v3.evaluate --split dev` and commit the new results")
 
 
 # ── new metrics ──────────────────────────────────────────────────────────────
