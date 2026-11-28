@@ -472,7 +472,36 @@ class HybridRetriever(BaseRetriever):
     # repository-identity miss into a hit and, after reranking, cost two other
     # queries their only gold chunk (docs/DECISIONS.md). Kept as an option.
     surface_readme: bool = False
+    # Correct misspelled query words against this store's own vocabulary
+    # before retrieval (src/query_understanding.py, v4 Phase 3). Needs the BM25
+    # index's tokens; without BM25 the query is used as typed.
+    correct_typos: bool = True
     log_stream: Any = None
+
+    # ── query understanding ──────────────────────────────────────────────────
+
+    def correct_query(self, query: str) -> tuple[str, int]:
+        """(the query retrieval uses, number of words corrected)."""
+        corrector = self._typo_corrector()
+        if corrector is None:
+            return query, 0
+        return corrector.correct(query)
+
+    def _typo_corrector(self):
+        if not self.correct_typos or self.bm25_index is None:
+            return None
+        corrector = getattr(self.bm25_index, "typo_corrector", None)
+        if corrector is None:
+            tokens = getattr(self.bm25_index, "_corpus_tokens", None)
+            if not tokens:
+                return None
+            from src.query_understanding import TypoCorrector
+
+            # Built once per store and cached on its BM25 index, so it is
+            # evicted with it (forget_bm25_index).
+            corrector = TypoCorrector.from_tokens(tokens)
+            self.bm25_index.typo_corrector = corrector
+        return corrector
 
     # ── stage 1: candidate pool ──────────────────────────────────────────────
 
@@ -499,12 +528,19 @@ class HybridRetriever(BaseRetriever):
 
     def candidate_pool(self, query: str) -> list[Document]:
         """The fused pool, best first, before reranking (up to 2 x pool_k chunks)."""
+        return self._pool(self.correct_query(query)[0])
+
+    def _pool(self, query: str) -> list[Document]:
         return minmax_fusion(self._dense(query), self._sparse(query), self.fusion_alpha)
 
     # ── stage 2: rerank ──────────────────────────────────────────────────────
 
     def _get_relevant_documents(self, query: str, *, run_manager: Any = None) -> list[Document]:
-        pool = self.candidate_pool(query)
+        from src.query_understanding import detect_intent
+
+        intent = detect_intent(query)
+        query, typo_fixes = self.correct_query(query)
+        pool = self._pool(query)
         candidates = pool[: self.rerank_k]
         results = pool[: self.final_k]
         fallback, rerank_ms, top1 = "none", None, None
@@ -536,7 +572,7 @@ class HybridRetriever(BaseRetriever):
         log_retrieval(pool_size=len(pool), reranked=len(candidates) if rerank_ms is not None else 0,
                       rerank_ms=rerank_ms, top1_score=top1, fallback=fallback,
                       bm25=self.bm25_index is not None and getattr(self.bm25_index, "ready", False),
-                      stream=self.log_stream)
+                      stream=self.log_stream, typo_fixes=typo_fixes, intent=intent)
         return results
 
     def _surface_readme_if_missing(self, fused: list[Document], query: str) -> list[Document]:
@@ -691,20 +727,30 @@ def build_hybrid_retriever(chroma_dir: str) -> HybridRetriever:
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 
+_INTENT_LABELS = frozenset(("fact", "list", "explain", "summary"))
+
+
 def format_retrieval_log(pool_size: int, reranked: int, rerank_ms: int | None,
-                         top1_score: float | None, fallback: str, bm25: bool) -> str:
+                         top1_score: float | None, fallback: str, bm25: bool,
+                         typo_fixes: int = 0, intent: str = "-") -> str:
     """
-    One line per retrieval. Takes only numbers and fixed labels: the question
-    and the chunk text are not parameters, so they cannot leak into logs.
+    One line per retrieval. Takes only numbers and fixed labels: the question,
+    its corrected form and the chunk text are not parameters, so they cannot
+    leak into logs.
     fallback: none | no_reranker | timeout | error | empty_pool.
+    intent: fact | list | explain | summary (anything else is logged as "-").
     """
     ms = "-" if rerank_ms is None else str(rerank_ms)
     top1 = "-" if top1_score is None else f"{top1_score:.3f}"
+    label = intent if intent in _INTENT_LABELS else "-"
     return (f"retrieval pool={pool_size} reranked={reranked} rerank_ms={ms} "
-            f"top1_score={top1} fallback={fallback} bm25={'on' if bm25 else 'off'}")
+            f"top1_score={top1} fallback={fallback} bm25={'on' if bm25 else 'off'} "
+            f"typo_fixes={int(typo_fixes)} intent={label}")
 
 
 def log_retrieval(pool_size: int, reranked: int, rerank_ms: int | None,
-                  top1_score: float | None, fallback: str, bm25: bool, stream=None) -> None:
-    print(format_retrieval_log(pool_size, reranked, rerank_ms, top1_score, fallback, bm25),
+                  top1_score: float | None, fallback: str, bm25: bool, stream=None,
+                  typo_fixes: int = 0, intent: str = "-") -> None:
+    print(format_retrieval_log(pool_size, reranked, rerank_ms, top1_score, fallback, bm25,
+                               typo_fixes, intent),
           file=stream or sys.stderr, flush=True)

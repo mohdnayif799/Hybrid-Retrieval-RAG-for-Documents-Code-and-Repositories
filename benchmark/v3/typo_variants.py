@@ -53,13 +53,7 @@ SEED = 20261128
 MIN_WORD = 5
 EDITS = ("swap", "delete", "double", "substitute")
 
-STOPWORDS = frozenset("""
-    about above after again against because before being below between could
-    doing during every from have having into itself might other ought ourselves
-    should their theirs them themselves then there these they this those through
-    under until very what when where which while whom whose with would your yours
-    does done also than that just only some such each many much more most
-""".split())
+STOPWORDS = frozenset(["about", "above", "after", "again", "against", "because", "before", "being", "below", "between", "could", "doing", "during", "every", "from", "have", "having", "into", "itself", "might", "other", "ought", "ourselves", "should", "their", "theirs", "them", "themselves", "then", "there", "these", "they", "this", "those", "through", "under", "until", "very", "what", "when", "where", "which", "while", "whom", "whose", "with", "would", "your", "yours", "does", "done", "also", "than", "that", "just", "only", "some", "such", "each", "many", "much", "more", "most"])
 
 # Neighbouring keys on a QWERTY keyboard (lower case).
 QWERTY = {
