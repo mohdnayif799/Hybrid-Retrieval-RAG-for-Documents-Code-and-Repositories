@@ -1,0 +1,185 @@
+{
+ "labeler": "claude-ai",
+ "check": "cross-model check: labels by claude-ai vs the gemini-3.7-flash judge; NOT human validation",
+ "judge_model": "gemini-3.7-flash",
+ "judge_version": "v1",
+ "judge_prompt_sha256": "a54c75b2d4d91af6310da0269e6d860ba096a013c4481420ca65eb697c201725",
+ "labels": {
+  "crs-01": {
+   "refused": "no",
+   "correct": "partial",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "crs-03": {
+   "refused": "no",
+   "correct": "partial",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "dco-08": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "dex-03": {
+   "refused": "no",
+   "correct": "partial",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "dfa-07": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "isw-04": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "isw-11": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "lit-08": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "too_short"
+  },
+  "lst-02": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "lst-05": {
+   "refused": "no",
+   "correct": "partial",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "mh-01": {
+   "refused": "no",
+   "correct": "partial",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "msp-06": {
+   "refused": "yes",
+   "correct": "no",
+   "grounded": "na",
+   "length_fit": "right"
+  },
+  "msp-09": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "par-02": {
+   "refused": "no",
+   "correct": "partial",
+   "grounded": "yes",
+   "length_fit": "too_short"
+  },
+  "par-07": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "pp-10": {
+   "refused": "no",
+   "correct": "yes",
+   "grounded": "yes",
+   "length_fit": "right"
+  },
+  "rid-04": {
+   "refused": "yes",
+   "correct": "no",
+   "grounded": "na",
+   "length_fit": "right"
+  },
+  "una-01": {
+   "refused": "yes",
+   "correct": "na",
+   "grounded": "na",
+   "length_fit": "right"
+  },
+  "una-02": {
+   "refused": "yes",
+   "correct": "na",
+   "grounded": "na",
+   "length_fit": "right"
+  },
+  "una-13": {
+   "refused": "yes",
+   "correct": "na",
+   "grounded": "na",
+   "length_fit": "right"
+  }
+ },
+ "agreement": {
+  "refused": {
+   "n": 20,
+   "agree": 20,
+   "raw": 1.0,
+   "kappa": 1.0,
+   "judge_more_lenient": [],
+   "judge_stricter": [],
+   "other_disagreements": [],
+   "confusion_labels_to_judge": {}
+  },
+  "correct": {
+   "n": 20,
+   "agree": 18,
+   "raw": 0.9,
+   "kappa": 0.848,
+   "judge_more_lenient": [
+    "dex-03",
+    "par-02"
+   ],
+   "judge_stricter": [],
+   "other_disagreements": [],
+   "confusion_labels_to_judge": {
+    "partial->yes": 2
+   }
+  },
+  "grounded": {
+   "n": 20,
+   "agree": 20,
+   "raw": 1.0,
+   "kappa": 1.0,
+   "judge_more_lenient": [],
+   "judge_stricter": [],
+   "other_disagreements": [],
+   "confusion_labels_to_judge": {}
+  },
+  "length_fit": {
+   "n": 20,
+   "agree": 17,
+   "raw": 0.85,
+   "kappa": -0.071,
+   "judge_more_lenient": [
+    "lit-08",
+    "par-02"
+   ],
+   "judge_stricter": [
+    "lst-05"
+   ],
+   "other_disagreements": [],
+   "confusion_labels_to_judge": {
+    "too_short->right": 2,
+    "right->too_short": 1
+   }
+  },
+  "passes_bar": true
+ }
+}
