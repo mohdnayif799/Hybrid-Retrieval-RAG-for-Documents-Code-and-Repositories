@@ -399,12 +399,17 @@ guessing, which is a grounding failure, not a win.
 * **The change:** refusal2 plus "For a list, include every item the context
   states and only those; if the list in the context looks incomplete, say so
   instead of adding items."
-* **The decision rule, fixed in advance:**
-  1. Ship refusal3 if the five criteria pass and list grounded is 7/7.
-  2. Else ship refusal2 plus the list sentence only if `answer_features
-     --items` shows the extra list items come from other chunks in context,
-     not invented.
-  3. Else ship the first 2b wording and record the trade-off.
+* **The decision rule, fixed in advance** (corrected before measuring; the
+  first wording's fallback "refusal2 plus the list sentence" was refusal3
+  itself):
+  1. Ship refusal3 if the five criteria pass AND lists are 7/7 grounded.
+  2. If refusal3 passes the five criteria but lists are below 7/7 grounded,
+     ship refusal3 only if `answer_features --items` shows every unsupported
+     list item is stitched from another chunk in context, with none
+     invented. Otherwise go to 3.
+  3. Ship the first 2b version (refusal), which had lists 7/7 grounded, and
+     record the multi-hop trade-off: correct_yes 3/15 vs the baseline's
+     5/15, and criterion 1 missed by one.
 * List correct_yes is reported against the baseline, not gated. List
   completeness moves to Phase 4.
 

@@ -537,12 +537,18 @@ bulleted or numbered item of each list answer:
 An item counts as supported by a chunk when ≥ 60% of its content words occur
 in it.
 
-**Decision rule, fixed before measuring:**
-1. Ship refusal3 if the five criteria pass and list grounded is 7/7.
-2. If list grounded is still below 7/7, ship refusal2 plus the list sentence
-   only if the item check shows the extra items come from other chunks in
-   context (stitching), not invented.
-3. Otherwise ship the first 2b version and record the trade-off.
+**Decision rule, fixed before measuring** (corrected 2026-11-28, before
+anything was run). The first wording named "refusal2 plus the list sentence"
+as a fallback, but that is refusal3 itself.
+1. **Ship refusal3** if the five criteria pass AND lists are 7/7 grounded.
+2. If refusal3 passes the five criteria but lists are below 7/7 grounded,
+   **ship refusal3 only if** the item check shows every unsupported list item
+   is stitched from another chunk in context, with none invented. Otherwise
+   go to 3.
+3. **Ship the first 2b version (refusal)**, which had lists 7/7 grounded, and
+   record the multi-hop trade-off. Under that version, multi-hop correct_yes
+   was 3/15 against the baseline's 5/15, from wrong "not covered" caveats,
+   and criterion 1 was missed by one (4 of 13 answer-step refusals left).
 
 List correct_yes is reported against the baseline's 5/7, not gated. Remaining
 list completeness moves to Phase 4.
