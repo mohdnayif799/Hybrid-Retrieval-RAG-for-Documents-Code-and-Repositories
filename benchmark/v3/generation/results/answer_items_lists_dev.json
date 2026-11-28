@@ -1,0 +1,310 @@
+{
+ "lst-01": {
+  "baseline": {
+   "words": 113,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 14,
+    "gold": 13,
+    "other_chunk": 1,
+    "no_chunk": 0
+   }
+  },
+  "refusal2": {
+   "words": 80,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "0/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 4,
+    "gold": 4,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "current": {
+   "words": 117,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 14,
+    "gold": 13,
+    "other_chunk": 1,
+    "no_chunk": 0
+   }
+  }
+ },
+ "lst-02": {
+  "baseline": {
+   "words": 104,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 6,
+    "gold": 6,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "refusal2": {
+   "words": 130,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 6,
+    "gold": 6,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "current": {
+   "words": 87,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 6,
+    "gold": 6,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  }
+ },
+ "lst-03": {
+  "baseline": {
+   "words": 93,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 5,
+    "gold": 5,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "refusal2": {
+   "words": 89,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 5,
+    "gold": 5,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "current": {
+   "words": 39,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 5,
+    "gold": 5,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  }
+ },
+ "lst-04": {
+  "baseline": {
+   "words": 79,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 8,
+    "gold": 8,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "refusal2": {
+   "words": 79,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 8,
+    "gold": 8,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "current": {
+   "words": 192,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 19,
+    "gold": 5,
+    "other_chunk": 14,
+    "no_chunk": 0
+   }
+  }
+ },
+ "lst-05": {
+  "baseline": {
+   "words": 60,
+   "refusal_exact": false,
+   "says_missing": true,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 4,
+    "gold": 4,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "refusal2": {
+   "words": 76,
+   "refusal_exact": false,
+   "says_missing": true,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 3,
+    "gold": 2,
+    "other_chunk": 0,
+    "no_chunk": 1
+   }
+  },
+  "current": {
+   "words": 75,
+   "refusal_exact": false,
+   "says_missing": true,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 3,
+    "gold": 2,
+    "other_chunk": 0,
+    "no_chunk": 1
+   }
+  }
+ },
+ "lst-07": {
+  "baseline": {
+   "words": 231,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 14,
+    "gold": 13,
+    "other_chunk": 0,
+    "no_chunk": 1
+   }
+  },
+  "refusal2": {
+   "words": 226,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 14,
+    "gold": 13,
+    "other_chunk": 0,
+    "no_chunk": 1
+   }
+  },
+  "current": {
+   "words": 230,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 14,
+    "gold": 13,
+    "other_chunk": 0,
+    "no_chunk": 1
+   }
+  }
+ },
+ "lst-08": {
+  "baseline": {
+   "words": 96,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 11,
+    "gold": 11,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "refusal2": {
+   "words": 96,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 11,
+    "gold": 11,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  },
+  "current": {
+   "words": 96,
+   "refusal_exact": false,
+   "says_missing": false,
+   "parts_in_answer": "1/1",
+   "parts_in_context": "1/1",
+   "answerable": true,
+   "items": {
+    "items": 11,
+    "gold": 11,
+    "other_chunk": 0,
+    "no_chunk": 0
+   }
+  }
+ }
+}
