@@ -45,6 +45,9 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
+from typing import Any
+
+import numpy as np
 
 MIN_WORD = 4
 MAX_DISTANCE_SHORT = 1          # 4-7 letters
@@ -134,7 +137,14 @@ class TypoCorrector:
 
     frequency: Counter
     protected: frozenset = field(default_factory=frozenset)
-    _index: dict = field(default_factory=dict, repr=False)
+    # The delete index, compactly: the hash of every delete key, sorted, with
+    # the id of the vocabulary word it came from. A dict of strings took about
+    # 30 MB for the 1,222-chunk v3 store; these two arrays take a few MB. A
+    # hash collision can only add a candidate, and every candidate is verified
+    # with Damerau-Levenshtein, so the corrections are exactly the same.
+    _words: list = field(default_factory=list, repr=False)
+    _keys: Any = field(default=None, repr=False)
+    _ids: Any = field(default=None, repr=False)
 
     @classmethod
     def from_tokens(cls, token_lists: Iterable[Iterable[str]],
@@ -148,25 +158,48 @@ class TypoCorrector:
         return corrector
 
     def _build(self) -> None:
-        index: dict[str, list[str]] = {}
-        for word in self.frequency:
-            if len(word) < MIN_WORD:
-                continue
+        words = [w for w in self.frequency if len(w) >= MIN_WORD]
+        hashes: list[int] = []
+        ids: list[int] = []
+        for i, word in enumerate(words):
             for key in {word} | _deletes(word, max_distance(word)):
-                index.setdefault(key, []).append(word)
-        self._index = index
+                hashes.append(hash(key))
+                ids.append(i)
+        keys = np.fromiter(hashes, dtype=np.int64, count=len(hashes))
+        order = np.argsort(keys, kind="stable")
+        self._words = words
+        self._keys = keys[order]
+        self._ids = np.fromiter(ids, dtype=np.int32, count=len(ids))[order]
 
     def __len__(self) -> int:
         return len(self.frequency)
+
+    def index_size(self) -> int:
+        """Number of delete keys in the index."""
+        return 0 if self._keys is None else int(self._keys.shape[0])
+
+    def index_bytes(self) -> int:
+        """Bytes held by the two index arrays (the word list is shared with frequency)."""
+        return 0 if self._keys is None else int(self._keys.nbytes + self._ids.nbytes)
+
+    def _candidates(self, word: str, limit: int) -> set[str]:
+        if self._keys is None or not self._keys.shape[0]:
+            return set()
+        probe = np.fromiter((hash(k) for k in {word} | _deletes(word, limit)), dtype=np.int64)
+        lo = np.searchsorted(self._keys, probe, side="left")
+        hi = np.searchsorted(self._keys, probe, side="right")
+        out: set[str] = set()
+        for a, b in zip(lo.tolist(), hi.tolist()):
+            if b > a:
+                out.update(self._words[i] for i in self._ids[a:b].tolist())
+        return out
 
     def suggest(self, word: str) -> str | None:
         """The correction for one lowercase word, or None to leave it alone."""
         if len(word) < MIN_WORD or word in self.frequency or is_english(word, self.protected):
             return None
         limit = max_distance(word)
-        candidates: set[str] = set()
-        for key in {word} | _deletes(word, limit):
-            candidates.update(self._index.get(key, ()))
+        candidates = self._candidates(word, limit)
         scored = []
         for cand in candidates:
             if cand[0] != word[0]:

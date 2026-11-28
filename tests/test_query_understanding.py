@@ -167,6 +167,27 @@ def test_the_log_line_carries_only_counts_and_labels():
         "intent=-")
 
 
+def test_the_compact_index_finds_exactly_what_brute_force_finds():
+    """Hashed delete keys must not lose or invent a correction."""
+    rng = random.Random(11)
+    words = sorted(w for w in english_words() if len(w) >= 4)
+    vocab = rng.sample(words, 3000)
+    tokens = [[rng.choice(vocab) for _ in range(50)] for _ in range(200)]
+    fast = TypoCorrector.from_tokens(tokens, protected=frozenset())
+    brute = TypoCorrector.from_tokens(tokens, protected=frozenset())
+    everything = {w for w in brute.frequency if len(w) >= 4}
+    brute._candidates = lambda word, limit: everything
+    probes = []
+    for w in rng.sample(vocab, 400):
+        i = rng.randrange(1, len(w))
+        probes += [w[:i] + w[i + 1:], w[:i] + w[i] + w[i:], w[:i] + "x" + w[i + 1:]]
+        if len(w) >= 8:
+            probes.append(w[:i] + w[i + 1:i + 2] + w[i + 3:])        # two edits
+    assert sum(brute.suggest(p) is not None for p in probes) > 300
+    assert [fast.suggest(p) for p in probes] == [brute.suggest(p) for p in probes]
+    assert fast.index_size() > 0 and fast.index_bytes() == 12 * fast.index_size()
+
+
 # ── speed (pre-registered: p95 under 20 ms on a 1,000-chunk store) ──────────
 
 def test_correction_is_fast_on_a_thousand_chunk_store():

@@ -44,6 +44,9 @@ its "no significant difference" result uninformative:
 | `evaluate.py` | The harness (`python -m benchmark.v3.evaluate`) |
 | `freeze.py` | Split and freeze (`python -m benchmark.v3.freeze --verify`) |
 | `report.py` | Renders a report from a results file (`--results`, `--out`) |
+| `typo_variants.py`, `typo_set.json`, `typo_freeze.json` | v4 Phase 3: the frozen synthetic typo set (one seeded misspelling per answerable dev question, 98 variants) and its SHA-256 freeze |
+| `intent_labels.yaml` | v4 Phase 3: intent labels for the 127 dev questions (labeler claude-ai, an AI; written before the rules) |
+| `query_eval.py`, `results_phase3.json` | v4 Phase 3: the typo corrector and intent rules measured on dev (`python -m benchmark.v3.query_eval --store chroma_bench_v3_gen`) |
 
 ## Ground truth
 
@@ -140,10 +143,12 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
    the new one, with or without the README pin; holdout's `rid-05` (author and
    license, two parts) misses too. The README's opening is not retrieved for
    identity questions phrased without its vocabulary.
-6. **Misspelled code queries.** Still 0 of 4 at Hit@1 on dev (`msp-02`,
-   `msp-06` are not retrieved at all; `msp-05`, `msp-11` reach rank 2).
-   Fixing them needs query rewriting or spelling correction before retrieval,
-   which needs the Gemini key (see item 3).
+6. **Misspelled code queries: addressed on dev by v4 Phase 3.** Before, 0 of
+   4 misspelled code queries were at Hit@1 on dev (`msp-02` and `msp-06` not
+   retrieved at all). The deterministic typo corrector (`src/query_understanding.py`)
+   takes the 7 real misspelled dev questions from Hit@5 4/7 to 7/7 and Hit@1
+   2/7 to 5/7 (`msp-06` reaches rank 2). Holdout's misspelled questions are
+   scored only in v4 Phase 6. Details: docs/DECISIONS.md, v4 Phase 3.
 7. **Code multi-hop.** Dev Hit@5 63.6% (baseline 45.5%), but all-parts@5 for
    multi-part queries is still 20% on dev: the top 5 rarely holds every piece of
    a multi-part answer.

@@ -757,3 +757,157 @@ Phase 3. Phases 4 and 5 use it.
   the LLM rewrite does not beat it by more than the noise. Then merge once
   CI is green, and check the deploy and live health.
 * **If any criterion fails,** do not merge; report and stop.
+
+### Results on dev (2026-11-28; the pre-registration above is unchanged)
+
+Measured with `python -m benchmark.v3.query_eval --store chroma_bench_v3_gen`
+on the exact v3 store (1,222 chunks), dev only. Results:
+`benchmark/v3/results_phase3.json` (ids, ranks, counts and booleans; no text).
+
+**Criterion 1, clean questions: PASS.**
+* **2 of 120 changed:** `dfa-02` and `dpp-01`, both answerable; no
+  unanswerable question changed.
+* **Both keep Hit@5.** In each, a British -ise/-ising spelling was
+  normalised to the corpus's US spelling, so the top 5 changed.
+* **The other 118 were retrieved with correction on and off through the
+  production path, and every top 5 was identical.** So their answers cannot
+  change.
+* **As pre-registered, `dfa-02` and `dpp-01` are re-answered and re-judged
+  on the laptop before merging** (see "Still to run" below).
+
+**Criterion 2, synthetic typo set: PASS.**
+
+| Hit@5 on 98 | Source question | Typo, no correction | Typo, corrected |
+|---|---|---|---|
+| Hits | 81 | 77 | 81 |
+
+* **loss = 4 hits, recovered = 4.** The loss is exactly at the 4-hit
+  threshold, so the half-recovery rule applies: 4 ≥ 2.
+* **Paired difference** (corrected − not corrected): Hit@5 +4.1 points
+  [0.0, +9.2]; MRR@5 +1.4 [−2.2, +5.4].
+* **The typos cost little.** 6 variants lost their hit, and 2 gained one by
+  chance, for a net loss of only 4. All 4 net lost hits are substitutions
+  (19 → 15); deletions, doubled letters and swaps cost nothing net, because
+  dense retrieval and the reranker absorb most single-letter typos.
+* **Recovered:** 5 of the 6 lost hits (`typo:dex-01`, `dfa-11`, `lit-01`,
+  `lst-02`, `lst-07`).
+* **Not recovered:** `typo:isw-13`. The corrector left the word alone.
+* **The one breakage, `typo:con-07`, is not a wrong correction.** The
+  corrector restores the source question exactly. The source question
+  itself misses (no gold in the top 5), and the typo had happened to reach
+  rank 3.
+* **What the corrector did:**
+  * 89 non-word typos: it changed 70 and restored the exact source question
+    in 66.
+  * Of the other 4 changed: 2 are the same British-spelling normalisation
+    as above (the typo itself was fixed). 2 are wrong corrections
+    (`typo:dpp-04`, `typo:mh-01`); neither costs a hit.
+  * It left 19 alone (no candidate, ambiguous, or protected).
+  * 9 real-word typos: it changed none, as designed.
+* **Caveat (as pre-registered):** every synthetic typo is a single edit, so
+  this set flatters an edit-distance corrector. The real misspelled questions
+  below are the honest test.
+
+**Criterion 3, the 7 real misspelled dev questions** (rank of the first gold
+chunk, no correction → corrected; no pass/fail):
+
+| id | Before | After | Words fixed |
+|---|---|---|---|
+| msp-02 | miss | 1 | 2 |
+| msp-05 | 2 | 2 | 2 |
+| msp-06 | miss | 2 | 2 |
+| msp-07 | 1 | 1 | 2 |
+| msp-09 | 1 | 1 | 1 |
+| msp-11 | 2 | 1 | 2 |
+| msp-12 | miss | 1 | 2 |
+
+* **Hit@5 4/7 → 7/7; Hit@1 2/7 → 5/7.**
+* **msp-06, the known retrieval miss, is now at rank 2.**
+* One of msp-07's two changes turned a rare, correctly spelled word into a
+  corpus word one edit away (the gold chunk stays at rank 1).
+* This closes `benchmark/v3/README.md` open item 6 on dev.
+
+**Criterion 4, latency: PASS.**
+
+| Store | p50 | p95 | Max | Index build |
+|---|---|---|---|---|
+| 1,000-chunk synthetic (as in the unit test) | 0.06 ms | 0.23 ms | 0.59 ms | 0.41 s |
+| v3 store, 1,222 chunks (dev + typo questions) | 0.02 ms | 0.20 ms | 0.34 ms | 0.14 s |
+
+* Two orders of magnitude under the 20 ms budget.
+* **The index build is paid once per store,** on its first query, and cached
+  with the store's BM25 index.
+
+**Memory (the roadmap's risk; not a criterion).**
+* **The first version kept the delete index as a dict of strings: 30 MB per
+  store.** Production keeps up to 40 stores (`RAG_STORE_MAX_COUNT`), which
+  would be up to about 1.2 GB.
+* **Changed before this write-up:** the index now keeps each key's hash in a
+  sorted numpy array, beside the id of its word. It holds **2.4 MB** for the
+  v3 store (15 MB transient while building), and it builds in 0.14 s instead
+  of 0.50 s.
+* **The corrections are identical.** A hash collision can only add a
+  candidate, and every candidate is still verified with Damerau-Levenshtein.
+  * The full measurement was re-run, and every per-question result matched
+    the dict version.
+  * A unit test compares the index with brute force over every vocabulary
+    word (1,200+ probes).
+
+**Intent, against `intent_labels.yaml` (labeler claude-ai, an AI, not a
+human: a cross-model check, not human validation).** 99/127 = 78.0%.
+
+| Class | Labelled | Rule predicted | Correct | Recall | Precision |
+|---|---|---|---|---|---|
+| fact | 75 | 102 | 75 | 100% | 73.5% |
+| list | 23 | 10 | 10 | 43.5% | 100% |
+| explain | 27 | 15 | 14 | 51.9% | 93.3% |
+| summary | 2 | 0 | 0 | 0% | n/a |
+
+* **Confusions by id (label → rule).** 27 of 28 are rules falling back to
+  fact:
+  * list → fact: `ddi-03`, `ddi-04`, `ddi-05`, `ddi-06`, `dfa-07`,
+    `dfa-08`, `dfa-10`, `dpp-01`, `kw-06`, `msp-11`, `rid-04`, `una-07`;
+  * explain → fact: `con-02`, `con-05`, `con-07`, `dco-01`, `dco-02`,
+    `dco-05`, `dco-10`, `ddi-07`, `dpp-05`, `mh-08`, `una-08`, `una-17`,
+    `una-18`;
+  * summary → fact: `rid-01`, `una-05`;
+  * list → explain: `lst-03`.
+* **Reading.** When a rule fires it is nearly always right: list 100% and
+  explain 93% precision. But the roadmap's patterns miss half of the list
+  and explain questions. A miss falls back to fact, which is today's
+  behaviour, so a miss costs nothing until Phases 4 and 5 act on intent.
+* **For Phases 4 and 5.** These labels have now been seen. A rule changed
+  after this point and scored against them is no longer a held-out check,
+  and has to be reported that way.
+
+**Differences from the roadmap's Phase 3 plan.**
+* **The English list:** 21,358 words from the bert-base-uncased vocabulary
+  (Apache-2.0, `src/data/english_words.txt`), not the planned ≈30k
+  MIT/public-domain list.
+* **Two safeguards added before any measurement:** morphological protection
+  and the first-letter rule. An existing unit test caught "rewritten" →
+  "written".
+* **Intent is computed and logged only.** `src/rag_chain.py` does not use
+  it yet (Phases 4 and 5 will).
+* **The index is built on each store's first query,** not only on a query
+  that has a candidate word.
+
+**Still to run (laptop, needs the key), before any merge.**
+1. **The LLM rewrite comparison** (`benchmark/v3/generation/rewrite_compare.py`,
+   flash-lite, cap $0.30), scored by the pre-registered noise rule.
+2. **The targeted re-answer:** a `--tag typo` generation run with the
+   shipped prompt and judge (gemini-3.7-flash), compared with `dev_refusal`.
+   * Every question whose retrieval is unchanged has an identical prompt, so
+     it is served from the cache.
+   * Only the 9 questions whose top 5 changed make new calls: `dfa-02` and
+     `dpp-01` (the pre-registered clean check), plus the 7 misspelled
+     questions, whose answers should improve.
+   * The run's new-call count (9 answers + 9 judge calls) checks this.
+
+**The whole dev split** (`results_dev.json` against Phase 1+2's dev
+numbers in `results_phase12.json`, same exact store):
+* Production Hit@5 81.4% → 84.1%, Hit@1 54.9% → 57.5%, MRR@5 0.644 →
+  0.670, Recall@20 89.5% → 90.4%.
+* **Only 9 of 127 top-5 lists differ:** the 2 clean changes and the 7
+  misspelled questions.
+* **3 Hit@5 flips, all gains:** `msp-02`, `msp-06`, `msp-12`.
