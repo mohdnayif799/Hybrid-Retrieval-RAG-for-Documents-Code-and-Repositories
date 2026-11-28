@@ -678,3 +678,82 @@ paraphrase, 3 keyword, 2 exact_identifier, 2 list_all, 2 misspelled,
    the judge catches ungrounded ones. The lst-05 disagreement between the
    judge and the item check (Phase 2b) is the only evidence so far on that
    point.
+
+## v4 Phase 3: query understanding (typos and intent)
+
+### Pre-registered before any corrector or intent rule existed (2026-11-28)
+
+Committed together with the frozen synthetic typo set, before
+`src/query_understanding.py` was written. None of this changes after
+results are seen.
+
+**The synthetic typo set** (`benchmark/v3/typo_set.json`, generator
+`typo_variants.py`, SHA-256s in `typo_freeze.json`, seed 20261128):
+* **98 variants:** one seeded misspelling in each answerable dev question
+  that has an eligible word (letters only, 5+, not a stopword, not an
+  identifier; the first letter is never edited).
+* **Skipped:** 8 dev questions, all bare identifiers, with no eligible word.
+* **Edits:** 24 swaps, 26 deletions, 27 doubled letters, 21
+  neighbouring-key substitutions.
+* **Real-word typos are kept** and reported separately, because a corrector
+  cannot fix them.
+* No holdout question is read.
+
+**Caveat:** every synthetic typo is a single edit, exactly the kind of error
+an edit-distance corrector is built to fix, so this set flatters it. The 7
+real misspelled dev questions are the honest test.
+
+**Success criteria** for shipping the deterministic corrector, all on dev:
+1. **Clean questions are left alone.** Clean means the 120 dev questions
+   that are not of type "misspelled" (106 answerable, 14 unanswerable).
+   Pass if the corrector changes none of them, or every changed answerable
+   one keeps its Hit@5.
+   * Adjusted before measuring: changed unanswerable questions are counted
+     and listed too, since their retrieval changes.
+   * If ANY clean question changes, even one that keeps its Hit@5, the
+     Phase 2 generation results no longer cover it. Those questions are
+     listed and re-answered and re-judged (a few cents, laptop) before
+     merging. The generation rerun is skipped only when 0 clean questions
+     change.
+2. **Synthetic typo set: correction recovers at least half of the Hit@5
+   lost to typos.**
+   * loss = Hit@5 on the 98 source questions − Hit@5 on their typo
+     variants, without correction;
+   * recovered = Hit@5 with correction − Hit@5 without, both on the typo
+     variants;
+   * pass if recovered ≥ loss / 2.
+   * Adjusted before measuring: if the typos cost fewer than 4 Hit@5 hits,
+     half of that is within noise. The criterion then becomes "correction
+     makes no typo variant lose its Hit@5". Breakages (variants that hit
+     before correction and miss after) are listed in either case.
+3. **The 7 real misspelled dev questions:** each one is reported (rank before
+   and after, whether the query changed). No pass/fail: n is too small.
+   msp-06 is the known retrieval miss.
+4. **Latency:** correction takes under 20 ms per query at the 95th
+   percentile, on a 1,000-chunk test store with the index built. The
+   one-off index build time is reported separately, and the same is
+   measured on the real 1,222-chunk v3 store.
+
+**The LLM rewrite comparison.** One flash-lite rewrite per question (typo fix
+plus standalone query), run on the laptop under a $0.30 cap, scored on the
+same sets.
+* It "beats the corrector by more than the noise" only if the paired 95%
+  bootstrap interval of the Hit@5 difference (rewrite minus corrector), on
+  the synthetic set plus the 7 real misspelled questions, lies entirely
+  above 0.
+* Otherwise the deterministic corrector ships.
+
+**Intent** (fact / list / explain / summary) has no pass/fail criterion in
+Phase 3. Phases 4 and 5 use it.
+* **The labels** (`benchmark/v3/intent_labels.yaml`) are written from the
+  question text only and committed BEFORE the rules are written. The
+  labeler is **claude-ai, not a human**.
+* **The rules** follow the patterns already listed in `docs/ROADMAP_v4.md`
+  (Phase 3, written in Phase 0).
+* **Reported:** accuracy per class and the confusions by question id.
+
+**Decision.**
+* **Ship** the deterministic corrector only if criteria 1, 2 and 4 pass and
+  the LLM rewrite does not beat it by more than the noise. Then merge once
+  CI is green, and check the deploy and live health.
+* **If any criterion fails,** do not merge; report and stop.

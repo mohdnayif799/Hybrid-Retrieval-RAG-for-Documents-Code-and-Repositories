@@ -485,3 +485,31 @@ def test_harness_refuses_to_score_production_without_its_reranker(tmp_path, monk
             E.make_arms(store)
     finally:
         rr.reset_for_tests()
+
+
+# ── the synthetic typo set (v4 Phase 3) is frozen before any corrector ──────
+
+def test_the_typo_set_is_frozen_and_reproducible():
+    from benchmark.v3 import typo_variants as T
+
+    frozen = T.verify()                                   # raises if either file changed
+    assert frozen == {**T.build(), "rules": frozen["rules"]}
+    splits = __import__("benchmark.v3.freeze", fromlist=["x"]).load_split_assignments()
+    assert all(splits[item["source_id"]] == "dev" for item in frozen["items"])
+    assert all(item["qtype"] not in ("misspelled", "unanswerable") for item in frozen["items"])
+
+
+def test_a_typo_variant_edits_one_eligible_word_and_never_its_first_letter():
+    import random
+
+    from benchmark.v3 import typo_variants as T
+
+    v = T.variant("x-1", "How does PreparedRequest handle redirects?")
+    assert v is not None and v["question"] != "How does PreparedRequest handle redirects?"
+    word = "How does PreparedRequest handle redirects?"[v["word_start"]:v["word_start"] + v["word_len"]]
+    assert word in ("handle", "redirects")                # not the identifier, not a stopword
+    assert v["question"][v["word_start"]] == word[0]
+    assert T.variant("x-2", "PreparedRequest") is None    # nothing eligible
+    for seed in range(50):
+        typo, _ = T.misspell("redirects", random.Random(seed))
+        assert typo != "redirects" and typo[0] == "r"
