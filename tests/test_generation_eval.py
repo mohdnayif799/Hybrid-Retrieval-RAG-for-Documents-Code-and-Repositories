@@ -612,13 +612,61 @@ def test_the_kept_2b_prompt_is_the_one_dev_refusal_was_scored_with():
         assert F.prompt_hash(F.REFUSAL_V1_QA_TEMPLATE) == json.load(handle)["answer_prompt_sha256"]
 
 
-def test_the_current_prompt_is_the_refusal2_revision():
+def test_the_current_prompt_is_the_refusal3_revision():
     from benchmark.v3.generation import answer_features as F
     from src import rag_chain
 
-    assert rag_chain._QA_TEMPLATE not in (F.BASELINE_QA_TEMPLATE, F.REFUSAL_V1_QA_TEMPLATE)
+    kept = (F.BASELINE_QA_TEMPLATE, F.REFUSAL_V1_QA_TEMPLATE, F.REFUSAL2_QA_TEMPLATE)
+    assert rag_chain._QA_TEMPLATE not in kept
     assert "answer every part that any passage in the context covers" in rag_chain._QA_TEMPLATE
-    assert "say a part is not covered only if no passage covers it" in rag_chain._QA_TEMPLATE
+    assert "For a list, include every item the context states and only those" in \
+        rag_chain._QA_TEMPLATE
+    assert "say so instead of adding items" in rag_chain._QA_TEMPLATE
+    # refusal3 = refusal2 plus the list sentence, nothing else.
+    assert rag_chain._QA_TEMPLATE.replace(
+        "For a list, include every item the context states and only those; if the list in\n"
+        "the context looks incomplete, say so instead of adding items.\n", "") == \
+        F.REFUSAL2_QA_TEMPLATE
+
+
+def test_the_kept_refusal2_prompt_is_the_one_dev_refusal2_was_scored_with():
+    from benchmark.v3.generation import answer_features as F
+
+    results = os.path.join(os.path.dirname(J.__file__), "results", "dev_refusal2.json")
+    if not os.path.exists(results):
+        pytest.skip("no refusal2 results in this checkout")
+    with open(results, encoding="utf-8") as handle:
+        assert F.prompt_hash(F.REFUSAL2_QA_TEMPLATE) == json.load(handle)["answer_prompt_sha256"]
+
+
+def test_list_items_are_classified_by_where_they_are_supported():
+    from benchmark.v3.generation import answer_features as F
+
+    docs = [_Doc("Supported methods: GET retrieves a resource, POST submits form data."),
+            _Doc("Session objects persist cookies across requests automatically.")]
+    answer = ("The methods are:\n"
+              "- GET retrieves a resource\n"
+              "* Session persists cookies across requests\n"
+              "3. DELETE removes the resource permanently\n"
+              "- ok\n")                                  # too short to count
+    c = F.item_support(answer, docs, is_gold=[True, False])
+    assert c == {"items": 3, "gold": 1, "other_chunk": 1, "no_chunk": 1}
+
+
+def test_the_list_check_reports_grounding_and_correct_yes():
+    from benchmark.v3.generation import compare as C
+
+    base = _run({"lst-1": ("list_all", "sentence", {}),
+                 "lst-2": ("list_all", "sentence", {"correct": "partial"})},
+                wrong_refusals={"all_parts_in_context": [], "some_parts_in_context": [],
+                                "gold_not_in_context": []})
+    new = _run({"lst-1": ("list_all", "sentence", {"correct": "partial"}),
+                "lst-2": ("list_all", "sentence", {"correct": "partial", "grounded": "no"})},
+               prompt="p3", tag="refusal3")
+    lc = C.compare(base, new)["list_check"]
+    assert lc["grounded_new"] == "1/2" and not lc["all_grounded"]
+    assert lc["ungrounded_new"] == ["lst-2"]
+    assert (lc["correct_yes_base"], lc["correct_yes_new"]) == ("1/2", "0/2")
 
 
 def test_the_summary_counts_caveats_with_every_part_in_context():

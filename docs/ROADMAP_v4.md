@@ -390,6 +390,24 @@ guessing, which is a grounding failure, not a win.
 * **Cost:** ≈ $0.29.
 * **If it fails:** your call between the two wordings, with the misses recorded.
 
+**Revision: refusal3, the last 2b iteration (2026-11-28).**
+* **Where refusal2 left things:** all five criteria pass, but list answers
+  moved on dev:
+  * correct_yes 5/7 → 3/7, grounded 7/7 → 6/7;
+  * lst-05 was incomplete in context and gained an unsupported item;
+  * lst-01 got shorter.
+* **The change:** refusal2 plus "For a list, include every item the context
+  states and only those; if the list in the context looks incomplete, say so
+  instead of adding items."
+* **The decision rule, fixed in advance:**
+  1. Ship refusal3 if the five criteria pass and list grounded is 7/7.
+  2. Else ship refusal2 plus the list sentence only if `answer_features
+     --items` shows the extra list items come from other chunks in context,
+     not invented.
+  3. Else ship the first 2b wording and record the trade-off.
+* List correct_yes is reported against the baseline, not gated. List
+  completeness moves to Phase 4.
+
 **Risks.**
 * **Unanswerable questions may get partial or tangential answers.** "Answer
   the part you can" could make the model offer related facts where it should

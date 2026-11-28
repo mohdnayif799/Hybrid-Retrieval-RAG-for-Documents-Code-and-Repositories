@@ -18,6 +18,8 @@ results/compare_dev_<tag>.json:
   4. Grounded stays at or above 97%.
   5. (added for the refusal2 revision) multi-hop correct_yes is at least the
      baseline's.
+* The list questions (refusal3's decision rule, outside the five criteria):
+  how many list answers are grounded, and correct_yes against the baseline.
 * Paired differences with 95% bootstrap intervals, overall, by query shape
   (bare vs sentence) and by question type.
 * The questions that flipped each way.
@@ -174,6 +176,7 @@ def compare(base: dict, new: dict) -> dict:
     return {"criteria": criteria, "passes": all(c["pass"] for c in criteria.values()),
             "target_set": target, "gold_not_in_context_after": no_gold_after,
             "no_gold_outcomes": {"base": no_gold_outcomes(a), "new": no_gold_outcomes(b)},
+            "list_check": list_check(a, b),
             "by_group": by_group, "flips": flips,
             "noise_floor": base.get("noise"), "shape": {i: a[i].get("query_shape") for i in a}}
 
@@ -181,6 +184,31 @@ def compare(base: dict, new: dict) -> dict:
 def _yes_rate(rows: dict, qtype: str) -> tuple[int, int] | None:
     graded = [r["verdict"] for r in rows.values() if r["qtype"] == qtype and _ok(r["verdict"])]
     return (sum(v["correct"] == "yes" for v in graded), len(graded)) if graded else None
+
+
+def list_check(a: dict, b: dict) -> dict:
+    """
+    The list questions, for the Phase 2b decision rule (outside the five
+    criteria): grounded must be every list answer; correct_yes is reported
+    against the baseline, not gated (n is small and its noise unknown).
+    """
+    ids = sorted(i for i, r in a.items() if r["qtype"] == "list_all")
+
+    def grounded(rows):
+        g = [rows[i]["verdict"] for i in ids if _ok(rows[i]["verdict"])
+             and rows[i]["verdict"]["grounded"] != "na"]
+        return sum(v["grounded"] == "yes" for v in g), len(g)
+
+    def yes(rows):
+        return sum(1 for i in ids if _ok(rows[i]["verdict"]) and rows[i]["verdict"]["correct"] == "yes")
+
+    g_new, n_new = grounded(b)
+    return {"ids": ids, "grounded_new": f"{g_new}/{n_new}", "all_grounded": g_new == n_new,
+            "ungrounded_new": sorted(i for i in ids if _ok(b[i]["verdict"])
+                                     and b[i]["verdict"]["grounded"] == "no"),
+            "correct_yes_base": f"{yes(a)}/{len(ids)}", "correct_yes_new": f"{yes(b)}/{len(ids)}",
+            "per_question": {i: [a[i]["verdict"].get("correct"), b[i]["verdict"].get("correct")]
+                             for i in ids}}
 
 
 def no_gold_outcomes(rows: dict) -> dict:
@@ -254,6 +282,15 @@ def print_report(out: dict, base: dict, new: dict, warnings: list) -> None:
         print(f"  {i}({shape.get(i) or '?'}): {status}")
     guessing = [i for i, s in out["gold_not_in_context_after"].items() if "guessing" in s]
     print(f"  guessing (answered without grounding): {len(guessing)}")
+
+    lc = out.get("list_check")
+    if lc and lc["ids"]:
+        print("\nLIST QUESTIONS (decision-rule input, outside the five criteria)")
+        print(f"  grounded: {lc['grounded_new']} ({'all' if lc['all_grounded'] else 'NOT all'}; "
+              f"ungrounded: {', '.join(lc['ungrounded_new']) or 'none'})")
+        print(f"  correct yes: base {lc['correct_yes_base']} -> new {lc['correct_yes_new']} "
+              "(reported, not gated)")
+        print("  " + ", ".join(f"{i} {x}->{y}" for i, (x, y) in lc["per_question"].items()))
 
     print("\nALL ANSWERABLE QUESTIONS WITH NO GOLD IN CONTEXT, by outcome (base -> new):")
     ng = out["no_gold_outcomes"]

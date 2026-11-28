@@ -521,3 +521,28 @@ About **lst-05**:
 The list questions are single-part. So the wording about several parts
 changed their answers in both directions: one list got shorter, and the
 incomplete list got padded.
+
+**refusal3, the last 2b iteration (2026-11-28).** refusal2 plus one sentence:
+
+> For a list, include every item the context states and only those; if the
+> list in the context looks incomplete, say so instead of adding items.
+
+It is measured as `--tag refusal3` against the baseline. A new item-level
+check (`answer_features --items`, cache only, no text) classifies every
+bulleted or numbered item of each list answer:
+* supported by a gold chunk in the context;
+* only by another chunk in the context (stitched);
+* by no chunk (invented).
+
+An item counts as supported by a chunk when ≥ 60% of its content words occur
+in it.
+
+**Decision rule, fixed before measuring:**
+1. Ship refusal3 if the five criteria pass and list grounded is 7/7.
+2. If list grounded is still below 7/7, ship refusal2 plus the list sentence
+   only if the item check shows the extra items come from other chunks in
+   context (stitching), not invented.
+3. Otherwise ship the first 2b version and record the trade-off.
+
+List correct_yes is reported against the baseline's 5/7, not gated. Remaining
+list completeness moves to Phase 4.

@@ -183,6 +183,12 @@ Rewritten search query (be specific -- expand abbreviations and resolve all refe
 # every key fact was in context (mh-08, mh-09 on dev). Each part is now
 # answered from any passage that covers it, and "not covered" is reserved for
 # parts no passage covers.
+#
+# List sentence (refusal3): under refusal2, list answers changed both ways on
+# dev. One got shorter (lst-01 lost its key fact). One list that was
+# incomplete in the context (lst-05, 2 of its 3 chunks retrieved) gained an
+# unsupported item. Lists now take every stated item and only those, and an
+# incomplete list is said to be incomplete rather than padded.
 
 _QA_TEMPLATE = """You are a helpful assistant that answers questions strictly from the provided documents.
 
@@ -191,6 +197,8 @@ If the question is only a term, name or identifier rather than a full question,
 treat it as "What is <term> and what does it do?" and answer that from the context.
 If the question has several parts, answer every part that any passage in the context covers;
 say a part is not covered only if no passage covers it.
+For a list, include every item the context states and only those; if the list in
+the context looks incomplete, say so instead of adding items.
 Only if the context contains nothing that answers any part of the question, say exactly:
 "I don't have enough information in the provided documents to answer this."
 Do not fabricate any information: every statement must be supported by the context.
