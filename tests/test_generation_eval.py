@@ -693,3 +693,38 @@ def test_the_summary_counts_caveats_with_every_part_in_context():
     s = F.summarize(out, "current")
     assert s["answers"] == 3 and s["not_cached"] == 1 and s["exact_refusals"] == 1
     assert s["says_missing"] == 2 and s["says_missing_all_parts_in_context"] == ["a"]
+
+
+# ── who labelled the judge check is recorded, and AI labels are not "human" ──
+
+def test_the_labeler_is_required_and_ai_labels_are_a_cross_model_check(tmp_path, monkeypatch):
+    pytest.importorskip("yaml")
+    sheet = tmp_path / "judge_check_dev.yaml"
+    sheet.write_text(
+        "items:\n"
+        "- id: q1\n  label: {refused: 'no', correct: 'yes', grounded: 'yes', length_fit: right}\n"
+        "- id: q2\n  label: {refused: 'no', correct: partial, grounded: 'yes', length_fit: right}\n",
+        encoding="utf-8")
+    results = tmp_path / "dev.json"
+    results.write_text(json.dumps({
+        "judge_model": "gemini-3.7-flash", "judge_version": "v1", "judge_prompt_sha256": "h",
+        "per_question": {
+            "q1": {"verdict": {"refused": "no", "correct": "yes", "grounded": "yes",
+                               "length_fit": "right"}},
+            "q2": {"verdict": {"refused": "no", "correct": "yes", "grounded": "yes",
+                               "length_fit": "right"}}}}), encoding="utf-8")
+    out = tmp_path / "labels.json"
+    monkeypatch.setattr(A, "SHEET_PATH", str(sheet))
+    monkeypatch.setattr(A, "RESULTS_PATH", str(results))
+    monkeypatch.setattr(A, "LABELS_OUT", str(out))
+
+    with pytest.raises(SystemExit):
+        A.main([])                                    # --labeler is required
+    assert A.main(["--labeler", "claude-ai"]) == 0
+    written = json.loads(out.read_text(encoding="utf-8"))
+    assert written["labeler"] == "claude-ai"
+    assert "cross-model check" in written["check"] and "NOT human validation" in written["check"]
+    assert written["agreement"]["correct"]["judge_more_lenient"] == ["q2"]
+
+    assert A.main(["--labeler", "human"]) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["check"].startswith("human validation")

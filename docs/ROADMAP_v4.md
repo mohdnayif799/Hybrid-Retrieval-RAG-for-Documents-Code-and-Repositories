@@ -265,7 +265,8 @@ python -m benchmark.v3.generation.run --split dev
 **Risks.**
 * **Self-judging:** flash-lite judging flash-lite can be lenient. Mitigations:
   * the strict rubric with gold spans;
-  * the human check;
+  * the 20-question judge check (planned as a human check; in the end labelled
+    by Claude, an AI, so it is a cross-model check, not human validation);
   * the option to judge with `gemini-3.5-flash` instead (≈ 3-4x the judge
     cost, still cents) if agreement is low.
 * **Small cells:** misspelled 7, list_all 7, repo_identity 4, unanswerable 14
@@ -734,6 +735,11 @@ These override the phase descriptions above where they differ.
      time on `correct` and on `grounded`.
    * The agreement report also gives the direction of each disagreement:
      whether the judge was more lenient or stricter than you.
+   * **Update (2026-11-28):** the labels were made by Claude (an AI), not by
+     you. The check is recorded as a cross-model check (labeler
+     `claude-ai`), never as human validation. You decided to apply the same
+     80% bar to it as the merge gate for PR #10.
+
 3. **Results files come back by git.** For every laptop step, the PR gives
    exact PowerShell commands, from the repo folder, to:
    * fetch, check out and pull the branch;

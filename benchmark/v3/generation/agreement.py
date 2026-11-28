@@ -1,16 +1,24 @@
 """
-Judge vs human agreement on the 20-question judge check.
+Judge vs reference-label agreement on the 20-question judge check.
 
-    python -m benchmark.v3.generation.agreement
+    python -m benchmark.v3.generation.agreement --labeler human
+    python -m benchmark.v3.generation.agreement --labeler claude-ai
 
-Reads the hand labels in judge_check_dev.yaml (written next to the reading
-sheet judge_check_dev.md; both local) and the judge's verdicts in
+Reads the reference labels in judge_check_dev.yaml (written next to the
+reading sheet judge_check_dev.md; both local) and the judge's verdicts in
 results/dev.json. Prints, per field:
 * raw agreement and Cohen's kappa;
 * the direction of every disagreement: whether the judge was more lenient or
-  stricter than the human.
-Also writes results/judge_check_labels_dev.json: the labels and the agreement,
-no text, safe to commit.
+  stricter than the reference labels.
+
+Who labelled the sheet is required (``--labeler``) and recorded. Labels from
+a person are a human validation of the judge. Labels from another model (for
+example ``claude-ai``) are a CROSS-MODEL check: two models agreeing is not
+human validation, and their errors can be correlated. The output says which
+it is.
+
+Also writes results/judge_check_labels_dev.json: the labels, the labeler and
+the agreement, no text, safe to commit.
 
 The bar (docs/ROADMAP_v4.md, decisions taken): at least 80% raw agreement on
 `correct` and on `grounded`.
@@ -36,7 +44,7 @@ LABELS_OUT = os.path.join(GENERATION_DIR, "results", "judge_check_labels_dev.jso
 BAR = 0.80
 BAR_FIELDS = ("correct", "grounded")
 
-# Higher = more favourable to the answer. A judge grade above the human's is
+# Higher = more favourable to the answer. A judge grade above the label's is
 # "more lenient". `refused` is not ordered (neither value is better in
 # general), so only its confusion pairs are reported.
 ORDER = {
@@ -59,12 +67,23 @@ def cohen_kappa(pairs: list[tuple[str, str]]) -> float | None:
     return (observed - expected) / (1 - expected)
 
 
-def compare(human: dict, judged: dict) -> dict:
+HUMAN = "human"
+
+
+def check_kind(labeler: str, judge_model: str) -> str:
+    """What this agreement measures, stated so it cannot be misread."""
+    if labeler == HUMAN:
+        return f"human validation: a person's labels vs the {judge_model} judge"
+    return (f"cross-model check: labels by {labeler} vs the {judge_model} judge; "
+            "NOT human validation")
+
+
+def compare(labels_by_id: dict, judged: dict) -> dict:
     """Per-field agreement between {id: labels} and {id: verdict}."""
     out = {}
     for field in J.FIELDS:
         pairs, lenient, stricter, other = [], [], [], []
-        for qid, labels in human.items():
+        for qid, labels in labels_by_id.items():
             verdict = judged.get(qid)
             if not verdict or "error" in verdict:
                 continue
@@ -85,7 +104,7 @@ def compare(human: dict, judged: dict) -> dict:
             "kappa": None if kappa is None else round(kappa, 3),
             "judge_more_lenient": lenient, "judge_stricter": stricter,
             "other_disagreements": other,
-            "confusion_human_to_judge": dict(Counter(f"{h}->{j}" for h, j in pairs if h != j)),
+            "confusion_labels_to_judge": dict(Counter(f"{h}->{j}" for h, j in pairs if h != j)),
         }
     out["passes_bar"] = all((out[f]["raw"] or 0) >= BAR for f in BAR_FIELDS)
     return out
@@ -108,10 +127,21 @@ def load_labels(path: str = SHEET_PATH) -> dict:
     return labels
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--labeler", required=True,
+                        help='who labelled the sheet: "human" for a person, or the model '
+                             '(for example "claude-ai"), which makes this a cross-model check')
+    args = parser.parse_args(argv)
+    labeler = args.labeler.strip().lower()
+    if not labeler:
+        raise SystemExit("--labeler must not be empty")
     if not os.path.exists(SHEET_PATH):
         raise SystemExit(f"no judge-check sheet at {SHEET_PATH}: run the full dev eval first")
-    human = load_labels()
+    human = load_labels(SHEET_PATH)
     with open(RESULTS_PATH, encoding="utf-8") as handle:
         results = json.load(handle)
     judged = {qid: row["verdict"] for qid, row in results["per_question"].items()}
@@ -120,17 +150,19 @@ def main() -> int:
         raise SystemExit(f"labelled ids missing from results/dev.json: {', '.join(missing)}")
     agreement = compare(human, judged)
 
-    print(f"JUDGE vs HUMAN on {len(human)} dev questions (judge: {results['judge_model']}, "
-          f"rubric {results['judge_version']})")
+    check = check_kind(labeler, results["judge_model"])
+    print(f"JUDGE vs LABELS ({labeler}) on {len(human)} dev questions "
+          f"(judge: {results['judge_model']}, rubric {results['judge_version']})")
+    print(f"This is a {check}.")
     for field in J.FIELDS:
         a = agreement[field]
         kappa = "-" if a["kappa"] is None else f"{a['kappa']:.2f}"
         print(f"  {field:11s} agree {a['agree']}/{a['n']} ({100 * (a['raw'] or 0):.0f}%), "
               f"kappa {kappa}; judge more lenient: {len(a['judge_more_lenient'])}, "
               f"stricter: {len(a['judge_stricter'])}, other: {len(a['other_disagreements'])}")
-        if a["confusion_human_to_judge"]:
-            print("              human->judge: " + ", ".join(
-                f"{k} x{v}" for k, v in sorted(a["confusion_human_to_judge"].items())))
+        if a["confusion_labels_to_judge"]:
+            print("              labels->judge: " + ", ".join(
+                f"{k} x{v}" for k, v in sorted(a["confusion_labels_to_judge"].items())))
         for kind in ("judge_more_lenient", "judge_stricter", "other_disagreements"):
             if a[kind]:
                 print(f"              {kind}: {', '.join(a[kind])}")
@@ -139,7 +171,8 @@ def main() -> int:
 
     os.makedirs(os.path.dirname(LABELS_OUT), exist_ok=True)
     with open(LABELS_OUT, "w", encoding="utf-8") as handle:
-        json.dump({"judge_model": results["judge_model"], "judge_version": results["judge_version"],
+        json.dump({"labeler": labeler, "check": check,
+                   "judge_model": results["judge_model"], "judge_version": results["judge_version"],
                    "judge_prompt_sha256": results["judge_prompt_sha256"],
                    "labels": human, "agreement": agreement}, handle, indent=1)
         handle.write("\n")

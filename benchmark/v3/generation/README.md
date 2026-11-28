@@ -8,7 +8,9 @@ grades every answer with an LLM judge.
 > the judge. The dev baseline is `results/dev.json`. Phase 2b compared three
 > answer-prompt wordings (`dev_refusal*.json`, `compare_dev_*.json`) and
 > shipped the first one ("refusal"); see docs/DECISIONS.md. The
-> judge-vs-human labels are pending.
+> 20-question judge check was labelled by Claude (an AI, labeler `claude-ai`):
+> it is a **cross-model check** (Claude's labels vs the Gemini judge), not
+> human validation.
 
 ## What one question goes through
 
@@ -47,7 +49,7 @@ file (`judge_v2.md`), so grades from different versions never mix.
 |---|---|
 | `python -m benchmark.v3.generation.run --pilot 5` | 5 dev questions, one per type: exact_identifier, paraphrase, list_all, multi_hop, unanswerable |
 | `python -m benchmark.v3.generation.run` | all 127 dev questions, plus the noise runs and the judge-check sheet |
-| `python -m benchmark.v3.generation.agreement` | judge vs your hand labels on 20 questions |
+| `python -m benchmark.v3.generation.agreement --labeler NAME` | judge vs the reference labels on 20 questions. `--labeler` is required and recorded: `human` only for a person's labels; a model name (for example `claude-ai`) makes it a cross-model check, reported as such and never as human validation |
 | `python -m benchmark.v3.generation.run --tag NAME --noise 0` | a comparison run (for example after a prompt change): writes `results/dev_NAME.json`, never the baseline, and no judge-check sheet |
 | `python -m benchmark.v3.generation.answer_features --ids A,B [--prompts baseline,refusal,refusal2,current] [--items]` | text-free features of cached answers under the kept prompts (length, refusal, "says a part is missing", key facts present; with `--items`, each list item's support: gold chunk / another chunk in context / none); cache only, $0 |
 | `python -m benchmark.v3.generation.compare --tag NAME` | that run vs the baseline, question by question: Phase 2b criteria, by shape and type, flips |

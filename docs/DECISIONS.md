@@ -256,7 +256,8 @@ file did not reach the branch, so it is re-pushed with the baseline.
   plan, under the $1.50 limit.
 * **3.7-flash is stricter than flash-lite.** It graded `con-01` and `crs-01`
   "partial" where flash-lite said "yes". Whether stricter is right is for the
-  human check to settle.
+  judge check to settle. That check was labelled by Claude (an AI): a
+  cross-model check, not human validation.
 
 **Finding: `eid-01` is a false refusal, not a retrieval miss.** Recorded here,
 not fixed.
@@ -633,3 +634,19 @@ summary questions, multi-part):
 $0.72, for about **$1.09 of the $2.00 cap**.
 
 **PR #10 (Phase 2 + 2b) is not merged**; it waits for the judge-check labels.
+
+### Judge check: a cross-model check, not human validation (2026-11-28)
+
+The 20 judge-check questions were **labelled by Claude (an AI), not by a
+person**. The agreement therefore measures how well two models agree (Claude's
+labels vs the `gemini-3.7-flash` judge). It is **not human validation** of
+the judge, and two models' errors can be correlated. The project records it
+as a cross-model check everywhere:
+* the labels file carries `"labeler": "claude-ai"`;
+* `agreement.py` now requires `--labeler` and states which kind of check it
+  is.
+
+The merge decision for PR #10 uses the 80% bar on `correct` and `grounded`
+against these labels, as you decided. A human check remains open.
+
+The agreement numbers are recorded here once the labels file is on the branch.
