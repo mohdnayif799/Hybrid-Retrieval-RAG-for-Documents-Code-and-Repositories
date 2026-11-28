@@ -5,8 +5,10 @@ The v3 benchmark scores the chunks retrieval returns. This harness scores the
 grades every answer with an LLM judge.
 
 > **Status:** the pilot (`results/pilot_dev.json`) chose `gemini-3.7-flash` as
-> the judge. The dev baseline is `results/dev.json`. The Phase 2b comparison
-> run is pending, and so are the judge-vs-human labels.
+> the judge. The dev baseline is `results/dev.json`. Phase 2b compared three
+> answer-prompt wordings (`dev_refusal*.json`, `compare_dev_*.json`) and
+> shipped the first one ("refusal"); see docs/DECISIONS.md. The
+> judge-vs-human labels are pending.
 
 ## What one question goes through
 

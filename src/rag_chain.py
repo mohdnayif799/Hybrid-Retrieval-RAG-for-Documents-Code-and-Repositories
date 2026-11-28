@@ -169,36 +169,28 @@ Rewritten search query (be specific -- expand abbreviations and resolve all refe
 # casual message slips past the heuristic and reaches this path anyway --
 # e.g. an unusual phrasing not covered by _CASUAL_PATTERNS.
 #
-# The refusal rule (v4 Phase 2b, docs/DECISIONS.md): with the old rule ("if
+# The refusal rule (v4 Phase 2b, docs/DECISIONS.md). With the old rule ("if
 # the context does not contain the answer, refuse"), 13 of 113 answerable dev
-# questions were refused with the gold passage in front of the model. 10 of
-# those were bare terms (an identifier or keyword with no question around it)
-# or 2-part questions with one part answerable. A bare term is now read as
-# "what is it and what does it do", a partly answerable question gets the
-# part that can be answered, and the exact refusal sentence is kept for
-# questions the context does not answer at all.
-#
-# Revision (refusal2): the first wording ("answer that part and say which part
-# the documents do not cover") made the model claim a part was missing when
-# every key fact was in context (mh-08, mh-09 on dev). Each part is now
-# answered from any passage that covers it, and "not covered" is reserved for
-# parts no passage covers.
-#
-# List sentence (refusal3): under refusal2, list answers changed both ways on
-# dev. One got shorter (lst-01 lost its key fact). One list that was
-# incomplete in the context (lst-05, 2 of its 3 chunks retrieved) gained an
-# unsupported item. Lists now take every stated item and only those, and an
-# incomplete list is said to be incomplete rather than padded.
+# questions were refused with the gold passage in front of the model, mostly
+# bare terms and 2-part questions with one part answerable. Now:
+# * a bare term is read as "what is it and what does it do";
+# * a partly answerable question gets the part that can be answered;
+# * the exact refusal sentence is kept for questions the context does not
+#   answer at all.
+# On dev: correct score +8.8 [+3.1, +15.0]; unanswerable refusals 14/14;
+# grounded 100%; list answers 7/7 grounded. Two later wordings were measured
+# (refusal2: "answer every part any passage covers"; refusal3: plus a list
+# sentence) and not shipped. Under the rule fixed before measuring, this one
+# ships, with its trade-off recorded: multi-hop correct_yes 3/15 vs the
+# baseline's 5/15, and 4 of the 13 answer-step refusals remain.
 
 _QA_TEMPLATE = """You are a helpful assistant that answers questions strictly from the provided documents.
 
 Use ONLY the context below to answer the question.
 If the question is only a term, name or identifier rather than a full question,
 treat it as "What is <term> and what does it do?" and answer that from the context.
-If the question has several parts, answer every part that any passage in the context covers;
-say a part is not covered only if no passage covers it.
-For a list, include every item the context states and only those; if the list in
-the context looks incomplete, say so instead of adding items.
+If the context answers only part of the question, answer that part and say plainly
+which part the documents do not cover.
 Only if the context contains nothing that answers any part of the question, say exactly:
 "I don't have enough information in the provided documents to answer this."
 Do not fabricate any information: every statement must be supported by the context.

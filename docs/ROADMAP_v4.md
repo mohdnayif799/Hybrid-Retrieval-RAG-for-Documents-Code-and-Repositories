@@ -413,6 +413,21 @@ guessing, which is a grounding failure, not a win.
 * List correct_yes is reported against the baseline, not gated. List
   completeness moves to Phase 4.
 
+**Status: CLOSED (2026-11-28). Shipped: the first 2b wording ("refusal").**
+* The decision rule, fixed before refusal3 was measured, chose branch 3.
+  refusal3 failed criterion 1 (6 of 13 left) and criterion 5 (multi-hop
+  4/15). The first 2b wording had lists 7/7 grounded.
+* **Trade-offs recorded:**
+  * multi-hop correct_yes 3/15 vs the baseline's 5/15;
+  * 4 of the 13 answer-step refusals remain;
+  * 17 answers carry a "not covered" caveat, 12 of them with every gold
+    part in context.
+* All numbers are in docs/DECISIONS.md.
+* **Moved to Phase 4:** multi-hop correctness and caveats, list completeness
+  and stitching (the list sentence made lst-04 stitch 14 of 19 items), and
+  crs-05 and mh-02.
+* No more prompt iterations in 2b.
+
 **Risks.**
 * **Unanswerable questions may get partial or tangential answers.** "Answer
   the part you can" could make the model offer related facts where it should

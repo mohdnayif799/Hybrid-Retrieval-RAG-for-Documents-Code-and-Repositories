@@ -444,7 +444,7 @@ def test_the_answer_prompt_keeps_the_exact_refusal_sentence_and_formats():
 
     assert J.REFUSAL_SENTENCE in rag_chain._QA_TEMPLATE
     prompt = rag_chain._QA_TEMPLATE.format(context="C", question="Q", history_block="")
-    assert "term, name or identifier" in prompt and "answer every part" in prompt
+    assert "term, name or identifier" in prompt and "answer that part" in prompt
     assert prompt.rstrip().endswith("Answer:")
 
 
@@ -612,21 +612,33 @@ def test_the_kept_2b_prompt_is_the_one_dev_refusal_was_scored_with():
         assert F.prompt_hash(F.REFUSAL_V1_QA_TEMPLATE) == json.load(handle)["answer_prompt_sha256"]
 
 
-def test_the_current_prompt_is_the_refusal3_revision():
+def test_the_shipped_prompt_is_the_first_2b_wording():
+    """Phase 2b's decision rule chose "refusal"; refusal2 and refusal3 were not shipped."""
     from benchmark.v3.generation import answer_features as F
     from src import rag_chain
 
-    kept = (F.BASELINE_QA_TEMPLATE, F.REFUSAL_V1_QA_TEMPLATE, F.REFUSAL2_QA_TEMPLATE)
-    assert rag_chain._QA_TEMPLATE not in kept
-    assert "answer every part that any passage in the context covers" in rag_chain._QA_TEMPLATE
-    assert "For a list, include every item the context states and only those" in \
-        rag_chain._QA_TEMPLATE
-    assert "say so instead of adding items" in rag_chain._QA_TEMPLATE
-    # refusal3 = refusal2 plus the list sentence, nothing else.
-    assert rag_chain._QA_TEMPLATE.replace(
+    assert rag_chain._QA_TEMPLATE == F.REFUSAL_V1_QA_TEMPLATE
+    assert rag_chain._QA_TEMPLATE not in (F.BASELINE_QA_TEMPLATE, F.REFUSAL2_QA_TEMPLATE,
+                                          F.REFUSAL3_QA_TEMPLATE)
+    results = os.path.join(os.path.dirname(J.__file__), "results", "dev_refusal.json")
+    if os.path.exists(results):
+        with open(results, encoding="utf-8") as handle:
+            assert F.prompt_hash(rag_chain._QA_TEMPLATE) == \
+                json.load(handle)["answer_prompt_sha256"]
+
+
+def test_the_kept_refusal3_prompt_is_refusal2_plus_the_list_sentence():
+    from benchmark.v3.generation import answer_features as F
+
+    assert F.REFUSAL3_QA_TEMPLATE.replace(
         "For a list, include every item the context states and only those; if the list in\n"
         "the context looks incomplete, say so instead of adding items.\n", "") == \
         F.REFUSAL2_QA_TEMPLATE
+    results = os.path.join(os.path.dirname(J.__file__), "results", "dev_refusal3.json")
+    if os.path.exists(results):
+        with open(results, encoding="utf-8") as handle:
+            assert F.prompt_hash(F.REFUSAL3_QA_TEMPLATE) == \
+                json.load(handle)["answer_prompt_sha256"]
 
 
 def test_the_kept_refusal2_prompt_is_the_one_dev_refusal2_was_scored_with():

@@ -552,3 +552,84 @@ as a fallback, but that is refusal3 itself.
 
 List correct_yes is reported against the baseline's 5/7, not gated. Remaining
 list completeness moves to Phase 4.
+
+### Phase 2b closed: ship the first 2b wording ("refusal") (2026-11-28)
+
+**The four prompts side by side** (dev, judge `gemini-3.7-flash`, 113
+answerable and 14 unanswerable questions; computed from `results/`):
+
+| | baseline | **refusal (shipped)** | refusal2 | refusal3 |
+|---|---|---|---|---|
+| correct yes | 63.7% | **70.8%** | 72.6% | 70.8% |
+| correct score (yes 1, partial 0.5) | 69.0 | **77.9** | 79.2 | 76.5 |
+| grounded | 98.9% | **100%** | 99.0% | 99.0% |
+| answerable wrongly refused | 23.0% | **11.5%** | 10.6% | 13.3% |
+| 1. answer-step refusals left (≤ 3 of 13) | 13 | **4 (FAIL)** | 3 (pass) | 6 (FAIL) |
+| 2. correct up vs baseline | | **+8.8 [+3.1, +15.0]; 15 up, 5 down** | +10.2 [+4.9, +15.9]; 15 up, 2 down | +7.5 [+2.7, +13.3]; 12 up, 4 down |
+| 3. unanswerable refused | 14/14 | **14/14** | 14/14 | 14/14 |
+| 4. grounded ≥ 97% | | **pass** | pass | pass |
+| 5. multi-hop correct yes ≥ 5/15 | 5/15 | **3/15 (FAIL)**\* | 5/15 (pass) | 4/15 (FAIL) |
+| list answers grounded | 7/7 | **7/7** | 6/7 | 7/7 |
+| list correct yes | 5/7 | **6/7** | 3/7 | 5/7 |
+| length right | 95.3% | **96.1%** | 92.9% | 94.5% |
+| run cost | $0.35 | $0.25 | $0.24 | $0.23 |
+
+\* Criterion 5 was added after this wording was measured.
+
+**The decision, and the rule that made it.** The rule was fixed and committed
+(3a0d559) before refusal3 was run:
+1. Ship refusal3 if the five criteria pass and lists are 7/7 grounded.
+2. If refusal3 passes the five criteria but lists are below 7/7 grounded,
+   ship it only if every unsupported list item is stitched from another
+   chunk in context.
+3. Otherwise ship the first 2b version (refusal), which had lists 7/7
+   grounded, and record the multi-hop trade-off.
+
+refusal3 fails criterion 1 (6 of 13 left) and criterion 5 (multi-hop 4/15).
+Branch 2 does not apply, so **branch 3: the shipped prompt is "refusal"**.
+Its hash matches dev_refusal.json, and a test pins it.
+
+refusal2 passed all five criteria but was not eligible: its list answer
+lst-05 was ungrounded, and the iteration meant to fix that (refusal3) failed.
+
+**The trade-off recorded with "refusal":**
+* **Multi-hop correct_yes is 3/15**, against the baseline's 5/15.
+* **17 answers to answerable questions carry a "not covered" caveat**
+  (baseline 2), and in 12 of them every gold part was in context. Under this
+  wording the model sometimes declares a part missing that it was given
+  (mh-08, mh-09; free answer-feature check).
+* **4 of the 13 answer-step refusals remain:**
+  * crs-05 and mh-02: 2-part questions, one part in context, still refused;
+  * pp-03: a yes/no question;
+  * dfa-09: the key fact is not actually in the context; the gold section
+    only overlaps a chunk.
+
+**Item-level check of list answers** (answer_features --items: each
+bulleted or numbered item classified by the chunk that supports ≥ 60% of its
+content words; cache only, no text):
+* **The list sentence made lst-04 stitch.** Under refusal3 its answer grew
+  from 8 items (all supported by gold) to 19 items: 5 supported by gold and
+  **14 only by other chunks in context**. The sentence "include every item
+  the context states" pulled items in from unrelated passages.
+* **The judge and the item check disagree on lst-05.** Under refusal3 the
+  judge graded it grounded, but the item check found 1 of its 3 items
+  supported by no chunk. Under refusal2 both flagged it (judge ungrounded,
+  item check 1 unsupported item).
+* **The item check also flags lst-07** (1 of 14 items unsupported) under all
+  three prompts it was run on, baseline included, where the judge says
+  grounded. So the heuristic has false positives (a summary or heading
+  line, or paraphrase below the 60% overlap), or the judge is lenient on
+  long lists. The 20-question judge check is the evidence for which.
+* The item check was not run under the shipped "refusal" prompt. Its list
+  answers rest on the judge: 7/7 grounded.
+
+**Phase 2b is closed:** no more prompt iterations. Moved to Phase 4 (list and
+summary questions, multi-part):
+* multi-hop correctness and the wrong "not covered" caveats;
+* list completeness and stitching;
+* the two partial multi-hop refusals (crs-05, mh-02).
+
+**Eval spend so far:** pilot $0.02, baseline $0.35, and the three 2b runs
+$0.72, for about **$1.09 of the $2.00 cap**.
+
+**PR #10 (Phase 2 + 2b) is not merged**; it waits for the judge-check labels.

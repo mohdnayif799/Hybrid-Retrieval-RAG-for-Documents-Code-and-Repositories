@@ -9,7 +9,8 @@ under the chosen answer prompts:
 * baseline: the Phase 2 prompt, verified against results/dev.json's hash;
 * refusal: the first Phase 2b wording, verified against dev_refusal.json;
 * refusal2: the second wording, verified against dev_refusal2.json;
-* current: whatever src/rag_chain.py holds now.
+* refusal3: the third (refusal2 plus a list sentence), against dev_refusal3.json;
+* current: whatever src/rag_chain.py holds now (the shipped "refusal" wording).
 
 ``--items`` also classifies every bulleted or numbered item of each answer:
 supported by a gold chunk in the context, only by another chunk in the
@@ -114,10 +115,36 @@ Question: {question}
 
 Answer:"""
 
+# _QA_TEMPLATE of the refusal3 run (results/dev_refusal3.json): refusal2 plus
+# a list sentence. Measured and not shipped; the shipped prompt is "refusal".
+REFUSAL3_QA_TEMPLATE = """You are a helpful assistant that answers questions strictly from the provided documents.
+
+Use ONLY the context below to answer the question.
+If the question is only a term, name or identifier rather than a full question,
+treat it as "What is <term> and what does it do?" and answer that from the context.
+If the question has several parts, answer every part that any passage in the context covers;
+say a part is not covered only if no passage covers it.
+For a list, include every item the context states and only those; if the list in
+the context looks incomplete, say so instead of adding items.
+Only if the context contains nothing that answers any part of the question, say exactly:
+"I don't have enough information in the provided documents to answer this."
+Do not fabricate any information: every statement must be supported by the context.
+
+Exception: if the question is actually casual conversation (a greeting, thanks,
+acknowledgment, or small talk) rather than a genuine request for document
+information, ignore the context below and respond naturally and warmly instead.
+{history_block}
+Context from retrieved documents:
+{context}
+
+Question: {question}
+
+Answer:"""
+
 TEMPLATES = {"baseline": BASELINE_QA_TEMPLATE, "refusal": REFUSAL_V1_QA_TEMPLATE,
-             "refusal2": REFUSAL2_QA_TEMPLATE}
+             "refusal2": REFUSAL2_QA_TEMPLATE, "refusal3": REFUSAL3_QA_TEMPLATE}
 EXPECTED_RESULTS = {"baseline": "dev.json", "refusal": "dev_refusal.json",
-                    "refusal2": "dev_refusal2.json"}
+                    "refusal2": "dev_refusal2.json", "refusal3": "dev_refusal3.json"}
 
 # Item-level support (--items). An item is a bulleted or numbered line of the
 # answer. It is "supported" by a chunk when at least ITEM_SUPPORT of its
@@ -246,7 +273,8 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ids", required=True, help="comma-separated dev question ids, or all")
     parser.add_argument("--prompts", default="baseline,current",
-                        help="which answer prompts to replay: baseline, refusal, refusal2, current")
+                        help="which answer prompts to replay: baseline, refusal, refusal2, "
+                             "refusal3, current")
     parser.add_argument("--items", action="store_true",
                         help="also classify each list item: supported by a gold chunk, only by "
                              "another chunk in context, or by none")
