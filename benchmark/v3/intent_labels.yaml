@@ -1,0 +1,148 @@
+# Intent labels for the 127 v3 DEV questions (v4 Phase 3).
+#
+# labeler: claude-ai (an AI), NOT a human. Written from the question text only,
+# and committed BEFORE any intent rule existed, so the rules are not tuned to
+# labels written alongside them. These are reference labels for a cross-check,
+# not human ground truth.
+#
+# Definitions (applied to the wording of the question):
+#   fact     a specific piece of information: a value, name, identifier, location,
+#            yes/no, which-one, a single definition, or a how-to answered by one
+#            action or setting. A bare term (an identifier, keyword or message) is
+#            a definition lookup: fact.
+#   list     several items: steps, elements, kinds, variants, features, headings,
+#            or a bare term that names a set ("4 Ps ...").
+#   explain  how something works, why, how things relate or differ, advice, or a
+#            procedure with several steps.
+#   summary  what a document, repository or topic says or is about, overall.
+# A multi-part question takes the label of its dominant ask.
+labeler: claude-ai
+method: question text only; committed before the intent rules were written
+labels:
+  con-01: explain
+  con-02: explain
+  con-03: explain
+  con-05: explain
+  con-06: explain
+  con-07: explain
+  crs-01: fact
+  crs-03: fact
+  crs-05: explain
+  crs-07: explain
+  dco-01: explain
+  dco-02: explain
+  dco-04: explain
+  dco-05: explain
+  dco-06: explain
+  dco-08: list
+  dco-09: explain
+  dco-10: explain
+  ddi-03: list
+  ddi-04: list
+  ddi-05: list
+  ddi-06: list
+  ddi-07: explain
+  ddi-08: fact
+  dex-01: fact
+  dex-03: fact
+  dex-05: fact
+  dfa-01: fact
+  dfa-02: list
+  dfa-03: fact
+  dfa-05: fact
+  dfa-07: list
+  dfa-08: list
+  dfa-09: list
+  dfa-10: list
+  dfa-11: fact
+  dpa-01: fact
+  dpa-02: fact
+  dpa-05: fact
+  dpp-01: list
+  dpp-02: fact
+  dpp-04: explain
+  dpp-05: explain
+  dpp-07: explain
+  eid-01: fact
+  eid-02: fact
+  eid-04: fact
+  eid-05: fact
+  eid-07: fact
+  eid-08: fact
+  eid-10: fact
+  isw-01: fact
+  isw-02: fact
+  isw-04: fact
+  isw-07: fact
+  isw-09: fact
+  isw-10: fact
+  isw-11: fact
+  isw-12: fact
+  isw-13: fact
+  kw-01: fact
+  kw-03: fact
+  kw-06: list
+  kw-08: fact
+  lit-01: fact
+  lit-02: fact
+  lit-03: fact
+  lit-04: fact
+  lit-05: fact
+  lit-08: fact
+  lit-09: fact
+  lst-01: list
+  lst-02: list
+  lst-03: list
+  lst-04: list
+  lst-05: list
+  lst-07: list
+  lst-08: list
+  mh-01: fact
+  mh-02: fact
+  mh-03: list
+  mh-04: explain
+  mh-05: fact
+  mh-06: fact
+  mh-08: explain
+  mh-09: explain
+  mh-11: fact
+  msp-02: fact
+  msp-03: fact
+  msp-05: fact
+  msp-06: fact
+  msp-07: fact
+  msp-09: fact
+  msp-11: list
+  msp-12: fact
+  par-01: fact
+  par-02: fact
+  par-03: fact
+  par-05: fact
+  par-07: fact
+  par-08: fact
+  par-09: fact
+  pp-01: fact
+  pp-02: fact
+  pp-03: fact
+  pp-04: explain
+  pp-07: fact
+  pp-09: fact
+  pp-10: explain
+  rid-01: summary
+  rid-03: fact
+  rid-04: list
+  rid-06: fact
+  una-01: fact
+  una-02: fact
+  una-04: fact
+  una-05: summary
+  una-07: list
+  una-08: explain
+  una-11: fact
+  una-12: fact
+  una-13: fact
+  una-14: fact
+  una-16: fact
+  una-17: explain
+  una-18: explain
+  una-19: fact
