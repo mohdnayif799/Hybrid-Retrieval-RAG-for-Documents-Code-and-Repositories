@@ -1,0 +1,648 @@
+{
+ "base_answer_prompt_sha256": "71d923dbc90ac9fb25c58456a7da77e276a247ed7392ddd127e496459698f091",
+ "new_answer_prompt_sha256": "71d923dbc90ac9fb25c58456a7da77e276a247ed7392ddd127e496459698f091",
+ "warnings": [
+  "the answer prompt is the same in both runs"
+ ],
+ "criteria": {
+  "answer_step_refusals_remaining": {
+   "value": "4 of 4",
+   "remaining": [
+    "crs-05",
+    "dfa-09",
+    "mh-02",
+    "pp-03"
+   ],
+   "pass": false
+  },
+  "correct_up": {
+   "value": "score +0.4 [+0.0, +1.3]; 1 up, 0 down",
+   "pass": true
+  },
+  "unanswerable_refused": {
+   "value": "14/14",
+   "pass": true
+  },
+  "grounded": {
+   "value": "100.0%",
+   "pass": true
+  },
+  "multi_hop_correct_yes": {
+   "value": "3/15 (20%), baseline 3/15 (20%)",
+   "pass": true
+  }
+ },
+ "passes": false,
+ "target_set": [
+  "crs-05",
+  "dfa-09",
+  "mh-02",
+  "pp-03"
+ ],
+ "gold_not_in_context_after": {
+  "con-05": "still refused",
+  "crs-07": "still refused",
+  "dco-09": "still refused",
+  "dpa-02": "still refused",
+  "dpp-02": "still refused",
+  "isw-10": "still refused",
+  "lit-04": "still refused",
+  "msp-12": "answered, grounded, correct=partial",
+  "par-05": "still refused"
+ },
+ "no_gold_outcomes": {
+  "base": {
+   "refused": [
+    "con-05",
+    "crs-07",
+    "dco-09",
+    "dpa-02",
+    "dpp-02",
+    "isw-10",
+    "lit-04",
+    "msp-12",
+    "par-05"
+   ],
+   "correct": [
+    "isw-01",
+    "msp-02",
+    "msp-06",
+    "pp-02",
+    "pp-10"
+   ],
+   "partial": [
+    "con-07",
+    "crs-03",
+    "mh-04"
+   ],
+   "grounded_wrong": [
+    "con-02",
+    "mh-03",
+    "rid-01",
+    "rid-04"
+   ],
+   "ungrounded": [],
+   "judge_error": []
+  },
+  "new": {
+   "refused": [
+    "con-05",
+    "crs-07",
+    "dco-09",
+    "dpa-02",
+    "dpp-02",
+    "isw-10",
+    "lit-04",
+    "par-05"
+   ],
+   "correct": [
+    "isw-01",
+    "pp-02",
+    "pp-10"
+   ],
+   "partial": [
+    "con-07",
+    "crs-03",
+    "mh-04"
+   ],
+   "grounded_wrong": [
+    "con-02",
+    "mh-03",
+    "rid-01",
+    "rid-04"
+   ],
+   "ungrounded": [],
+   "judge_error": []
+  }
+ },
+ "list_check": {
+  "ids": [
+   "lst-01",
+   "lst-02",
+   "lst-03",
+   "lst-04",
+   "lst-05",
+   "lst-07",
+   "lst-08"
+  ],
+  "grounded_new": "7/7",
+  "all_grounded": true,
+  "ungrounded_new": [],
+  "correct_yes_base": "6/7",
+  "correct_yes_new": "6/7",
+  "per_question": {
+   "lst-01": [
+    "yes",
+    "yes"
+   ],
+   "lst-02": [
+    "yes",
+    "yes"
+   ],
+   "lst-03": [
+    "yes",
+    "yes"
+   ],
+   "lst-04": [
+    "yes",
+    "yes"
+   ],
+   "lst-05": [
+    "partial",
+    "partial"
+   ],
+   "lst-07": [
+    "yes",
+    "yes"
+   ],
+   "lst-08": [
+    "yes",
+    "yes"
+   ]
+  }
+ },
+ "by_group": {
+  "all answerable": {
+   "n": 113,
+   "correct_score": {
+    "n": 113,
+    "base": 0.7787610619469026,
+    "new": 0.7831858407079646,
+    "diff": 0.004424778761061947,
+    "ci_low": 0.0,
+    "ci_high": 0.01327433628318584,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 113,
+    "base": 0.7079646017699115,
+    "new": 0.7079646017699115,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 113,
+    "base": 0.11504424778761062,
+    "new": 0.10619469026548672,
+    "diff": -0.008849557522123894,
+    "ci_low": -0.02654867256637168,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 113,
+    "base": 0.9557522123893806,
+    "new": 0.9557522123893806,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    42,
+    42
+   ]
+  },
+  "exact_identifier": {
+   "n": 21,
+   "correct_score": {
+    "n": 21,
+    "base": 0.9047619047619048,
+    "new": 0.9047619047619048,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 21,
+    "base": 0.9047619047619048,
+    "new": 0.9047619047619048,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 21,
+    "base": 0.09523809523809523,
+    "new": 0.09523809523809523,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 21,
+    "base": 1.0,
+    "new": 1.0,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    46,
+    46
+   ]
+  },
+  "keyword": {
+   "n": 24,
+   "correct_score": {
+    "n": 24,
+    "base": 0.875,
+    "new": 0.875,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 24,
+    "base": 0.7916666666666666,
+    "new": 0.7916666666666666,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 24,
+    "base": 0.041666666666666664,
+    "new": 0.041666666666666664,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 24,
+    "base": 0.875,
+    "new": 0.875,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    56.5,
+    56.5
+   ]
+  },
+  "list_all": {
+   "n": 7,
+   "correct_score": {
+    "n": 7,
+    "base": 0.9285714285714286,
+    "new": 0.9285714285714286,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 7,
+    "base": 0.8571428571428571,
+    "new": 0.8571428571428571,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 7,
+    "base": 0.0,
+    "new": 0.0,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 7,
+    "base": 0.8571428571428571,
+    "new": 0.8571428571428571,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    95,
+    95
+   ]
+  },
+  "misspelled": {
+   "n": 7,
+   "correct_score": {
+    "n": 7,
+    "base": 0.8571428571428571,
+    "new": 0.9285714285714286,
+    "diff": 0.07142857142857142,
+    "ci_low": 0.0,
+    "ci_high": 0.21428571428571427,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 7,
+    "base": 0.8571428571428571,
+    "new": 0.8571428571428571,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 7,
+    "base": 0.14285714285714285,
+    "new": 0.0,
+    "diff": -0.14285714285714285,
+    "ci_low": -0.42857142857142855,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 7,
+    "base": 1.0,
+    "new": 1.0,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    30,
+    61
+   ]
+  },
+  "multi_hop": {
+   "n": 15,
+   "correct_score": {
+    "n": 15,
+    "base": 0.4666666666666667,
+    "new": 0.4666666666666667,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 15,
+    "base": 0.2,
+    "new": 0.2,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 15,
+    "base": 0.2,
+    "new": 0.2,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 15,
+    "base": 1.0,
+    "new": 1.0,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    45,
+    45
+   ]
+  },
+  "paraphrase": {
+   "n": 35,
+   "correct_score": {
+    "n": 35,
+    "base": 0.7571428571428571,
+    "new": 0.7571428571428571,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 35,
+    "base": 0.7142857142857143,
+    "new": 0.7142857142857143,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 35,
+    "base": 0.17142857142857143,
+    "new": 0.17142857142857143,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 35,
+    "base": 0.9714285714285714,
+    "new": 0.9714285714285714,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    36,
+    34
+   ]
+  },
+  "repo_identity": {
+   "n": 4,
+   "correct_score": {
+    "n": 4,
+    "base": 0.5,
+    "new": 0.5,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 4,
+    "base": 0.5,
+    "new": 0.5,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 4,
+    "base": 0.0,
+    "new": 0.0,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 4,
+    "base": 1.0,
+    "new": 1.0,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    29.5,
+    29.5
+   ]
+  },
+  "shape:bare": {
+   "n": 29,
+   "correct_score": {
+    "n": 29,
+    "base": 0.9137931034482759,
+    "new": 0.9310344827586207,
+    "diff": 0.017241379310344827,
+    "ci_low": 0.0,
+    "ci_high": 0.05172413793103448,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 29,
+    "base": 0.896551724137931,
+    "new": 0.896551724137931,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 29,
+    "base": 0.06896551724137931,
+    "new": 0.034482758620689655,
+    "diff": -0.034482758620689655,
+    "ci_low": -0.10344827586206896,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 29,
+    "base": 1.0,
+    "new": 1.0,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    56,
+    58
+   ]
+  },
+  "shape:sentence": {
+   "n": 84,
+   "correct_score": {
+    "n": 84,
+    "base": 0.7321428571428571,
+    "new": 0.7321428571428571,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "correct_yes": {
+    "n": 84,
+    "base": 0.6428571428571429,
+    "new": 0.6428571428571429,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "wrongly_refused": {
+    "n": 84,
+    "base": 0.13095238095238096,
+    "new": 0.13095238095238096,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "length_right": {
+    "n": 84,
+    "base": 0.9404761904761905,
+    "new": 0.9404761904761905,
+    "diff": 0.0,
+    "ci_low": 0.0,
+    "ci_high": 0.0,
+    "excludes_zero": false
+   },
+   "median_words": [
+    37.5,
+    38.0
+   ]
+  }
+ },
+ "flips": {
+  "correct_up": [
+   "msp-12"
+  ],
+  "correct_down": [],
+  "refused_to_answered": [
+   "msp-12"
+  ],
+  "answered_to_refused": [],
+  "grounded_yes_to_no": [],
+  "unanswerable_now_answered": []
+ },
+ "noise_floor": {
+  "ids": [],
+  "rejudge": {
+   "refused": {
+    "agree": 0,
+    "n": 0
+   },
+   "correct": {
+    "agree": 0,
+    "n": 0
+   },
+   "grounded": {
+    "agree": 0,
+    "n": 0
+   },
+   "length_fit": {
+    "agree": 0,
+    "n": 0
+   }
+  },
+  "regenerate": {
+   "refused": {
+    "agree": 0,
+    "n": 0
+   },
+   "correct": {
+    "agree": 0,
+    "n": 0
+   },
+   "grounded": {
+    "agree": 0,
+    "n": 0
+   },
+   "length_fit": {
+    "agree": 0,
+    "n": 0
+   }
+  }
+ },
+ "base_name": "dev_refusal"
+}
