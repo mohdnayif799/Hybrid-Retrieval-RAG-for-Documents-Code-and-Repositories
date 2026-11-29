@@ -1,0 +1,899 @@
+{
+ "seed": 20261128,
+ "rules": "see benchmark/v3/typo_variants.py",
+ "n": 98,
+ "skipped_no_eligible_word": [
+  "eid-01",
+  "eid-04",
+  "eid-05",
+  "isw-04",
+  "lit-02",
+  "lit-04",
+  "lit-05",
+  "lit-09"
+ ],
+ "items": [
+  {
+   "id": "typo:con-01",
+   "source_id": "con-01",
+   "question": "How does the libarry decide whether a particular address should go through a proxy?",
+   "edit": "swap",
+   "word_start": 13,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:con-02",
+   "source_id": "con-02",
+   "question": "How is a user's requuest turned into the exact bytes that go out on the wire?",
+   "edit": "double",
+   "word_start": 16,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:con-03",
+   "source_id": "con-03",
+   "question": "How does the retry behaviour work when a connectiion attempt fails?",
+   "edit": "double",
+   "word_start": 41,
+   "word_len": 10,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:con-05",
+   "source_id": "con-05",
+   "question": "How are cookies carried from one call to the next within a single confersation?",
+   "edit": "substitute",
+   "word_start": 66,
+   "word_len": 12,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:con-06",
+   "source_id": "con-06",
+   "question": "How does the callback mechanism let me allter a reply before my own code sees it?",
+   "edit": "double",
+   "word_start": 39,
+   "word_len": 5,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:con-07",
+   "source_id": "con-07",
+   "question": "How is the length of an outgoiing body calculated before it is sent?",
+   "edit": "double",
+   "word_start": 24,
+   "word_len": 8,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:crs-01",
+   "source_id": "crs-01",
+   "question": "Which exceptionn is raised when a request is forwarded too many times, and where is that ceiling actually set?",
+   "edit": "double",
+   "word_start": 6,
+   "word_len": 9,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:crs-03",
+   "source_id": "crs-03",
+   "question": "What identifying string does the library announe itself with, and where does the version inside it come from?",
+   "edit": "delete",
+   "word_start": 41,
+   "word_len": 8,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:crs-05",
+   "source_id": "crs-05",
+   "question": "How does a readable status name like not_foud relate to the numeric code, and what raises an error from it?",
+   "edit": "delete",
+   "word_start": 41,
+   "word_len": 5,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:crs-07",
+   "source_id": "crs-07",
+   "question": "How does an authentication handler get attached to an outgoing request during prpearation?",
+   "edit": "swap",
+   "word_start": 78,
+   "word_len": 11,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:dco-01",
+   "source_id": "dco-01",
+   "question": "How do artificial intelligence, machine learning and deep leatning relate to one another in scope?",
+   "edit": "substitute",
+   "word_start": 58,
+   "word_len": 8,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dco-02",
+   "source_id": "dco-02",
+   "question": "What does backpropgation actually compute, and what is it used for?",
+   "edit": "delete",
+   "word_start": 10,
+   "word_len": 15,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dco-04",
+   "source_id": "dco-04",
+   "question": "Why is one of Jupiter's moons regarded as a promising plave to look for life?",
+   "edit": "substitute",
+   "word_start": 54,
+   "word_len": 5,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dco-05",
+   "source_id": "dco-05",
+   "question": "What has to happen to a star for a blcak hole to form?",
+   "edit": "swap",
+   "word_start": 35,
+   "word_len": 5,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dco-06",
+   "source_id": "dco-06",
+   "question": "How does a progress report differ from an evaluation report in puprose and timing?",
+   "edit": "swap",
+   "word_start": 63,
+   "word_len": 7,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:dco-08",
+   "source_id": "dco-08",
+   "question": "What diffeerent kinds of viability does a proposal need to be assessed for before it goes ahead?",
+   "edit": "double",
+   "word_start": 5,
+   "word_len": 9,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dco-09",
+   "source_id": "dco-09",
+   "question": "Why is it worth witing down how to operate something instead of letting people work it out themselves?",
+   "edit": "delete",
+   "word_start": 16,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dco-10",
+   "source_id": "dco-10",
+   "question": "What part does body language play in how a messagge is received?",
+   "edit": "double",
+   "word_start": 43,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:ddi-03",
+   "source_id": "ddi-03",
+   "question": "What features should any repor have to be considered a good one?",
+   "edit": "delete",
+   "word_start": 25,
+   "word_len": 6,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:ddi-04",
+   "source_id": "ddi-04",
+   "question": "Which elements make up a user manhal?",
+   "edit": "substitute",
+   "word_start": 30,
+   "word_len": 6,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:ddi-05",
+   "source_id": "ddi-05",
+   "question": "Which elemments make up a product manual?",
+   "edit": "double",
+   "word_start": 6,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:ddi-06",
+   "source_id": "ddi-06",
+   "question": "Which elemetns make up an operational manual?",
+   "edit": "swap",
+   "word_start": 6,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:ddi-07",
+   "source_id": "ddi-07",
+   "question": "How do the tree manual types differ from one another side by side?",
+   "edit": "delete",
+   "word_start": 11,
+   "word_len": 5,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:ddi-08",
+   "source_id": "ddi-08",
+   "question": "What is the stated purpoee of a project report, as opposed to its structure?",
+   "edit": "substitute",
+   "word_start": 19,
+   "word_len": 7,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dex-01",
+   "source_id": "dex-01",
+   "question": "Kijesics",
+   "edit": "substitute",
+   "word_start": 0,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dex-03",
+   "source_id": "dex-03",
+   "question": "Operational Manuaal",
+   "edit": "double",
+   "word_start": 12,
+   "word_len": 6,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dex-05",
+   "source_id": "dex-05",
+   "question": "Manuscript Fomrat",
+   "edit": "swap",
+   "word_start": 11,
+   "word_len": 6,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-01",
+   "source_id": "dfa-01",
+   "question": "What output raneg does the tanh activation produce?",
+   "edit": "swap",
+   "word_start": 12,
+   "word_len": 5,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-02",
+   "source_id": "dfa-02",
+   "question": "Which gradient desscent variants are named as common optimisation methods?",
+   "edit": "double",
+   "word_start": 15,
+   "word_len": 7,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-03",
+   "source_id": "dfa-03",
+   "question": "How long ago did the Sola System form?",
+   "edit": "delete",
+   "word_start": 21,
+   "word_len": 5,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-05",
+   "source_id": "dfa-05",
+   "question": "How quikly is the Moon receding from Earth each year?",
+   "edit": "delete",
+   "word_start": 4,
+   "word_len": 7,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-07",
+   "source_id": "dfa-07",
+   "question": "What headings does a memo-firmat report carry at the top?",
+   "edit": "substitute",
+   "word_start": 26,
+   "word_len": 6,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-08",
+   "source_id": "dfa-08",
+   "question": "What items are listed as package cnotents in the AirPods example manual?",
+   "edit": "swap",
+   "word_start": 33,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-09",
+   "source_id": "dfa-09",
+   "question": "Which four report types are introduced at the starrt of the unit?",
+   "edit": "double",
+   "word_start": 46,
+   "word_len": 5,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-10",
+   "source_id": "dfa-10",
+   "question": "What information belongs on the title page of a user maual?",
+   "edit": "delete",
+   "word_start": 53,
+   "word_len": 6,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dfa-11",
+   "source_id": "dfa-11",
+   "question": "In the sample progrsss report, who is it addressed to and who sent it?",
+   "edit": "substitute",
+   "word_start": 14,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:dpa-01",
+   "source_id": "dpa-01",
+   "question": "How do I tell my supervisor how far apong the work has got so far?",
+   "edit": "substitute",
+   "word_start": 36,
+   "word_len": 5,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dpa-02",
+   "source_id": "dpa-02",
+   "question": "Which write-up tells you if a scehme is realistic enough to go ahead with?",
+   "edit": "swap",
+   "word_start": 30,
+   "word_len": 6,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dpa-05",
+   "source_id": "dpa-05",
+   "question": "What written accojnt judges how well a finished piece of work actually turned out?",
+   "edit": "substitute",
+   "word_start": 13,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dpp-01",
+   "source_id": "dpp-01",
+   "question": "What problems stop a newtork learning well, like memorising the training set or signals fading away in deep layers?",
+   "edit": "swap",
+   "word_start": 21,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dpp-02",
+   "source_id": "dpp-02",
+   "question": "Which basic building block can only seaprate classes with a straight line?",
+   "edit": "swap",
+   "word_start": 36,
+   "word_len": 8,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dpp-04",
+   "source_id": "dpp-04",
+   "question": "Why do the streaaks behind icy visitors face away from our star whichever way they're moving?",
+   "edit": "double",
+   "word_start": 11,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dpp-05",
+   "source_id": "dpp-05",
+   "question": "What should I do if someone in the audience asks me somehing I can't answer?",
+   "edit": "delete",
+   "word_start": 52,
+   "word_len": 9,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:dpp-07",
+   "source_id": "dpp-07",
+   "question": "Why would anyone report on a fill-in-the-boxes form instead of writing it from sctatch?",
+   "edit": "substitute",
+   "word_start": 79,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:eid-02",
+   "source_id": "eid-02",
+   "question": "resolve_redirecs",
+   "edit": "delete",
+   "word_start": 8,
+   "word_len": 9,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:eid-07",
+   "source_id": "eid-07",
+   "question": "init_poolmanagerr",
+   "edit": "double",
+   "word_start": 5,
+   "word_len": 11,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:eid-08",
+   "source_id": "eid-08",
+   "question": "get_encoding_from_hraders",
+   "edit": "substitute",
+   "word_start": 18,
+   "word_len": 7,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:eid-10",
+   "source_id": "eid-10",
+   "question": "guss_json_utf",
+   "edit": "delete",
+   "word_start": 0,
+   "word_len": 5,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:isw-01",
+   "source_id": "isw-01",
+   "question": "should_byapss_proxies",
+   "edit": "swap",
+   "word_start": 7,
+   "word_len": 6,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:isw-02",
+   "source_id": "isw-02",
+   "question": "is_vlaid_cidr",
+   "edit": "swap",
+   "word_start": 3,
+   "word_len": 5,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:isw-07",
+   "source_id": "isw-07",
+   "question": "prepend_scheme_if_nseded",
+   "edit": "substitute",
+   "word_start": 18,
+   "word_len": 6,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:isw-09",
+   "source_id": "isw-09",
+   "question": "get_connection_with_tls_conetxt",
+   "edit": "swap",
+   "word_start": 24,
+   "word_len": 7,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:isw-10",
+   "source_id": "isw-10",
+   "question": "what does proxy_manwger_for return",
+   "edit": "substitute",
+   "word_start": 16,
+   "word_len": 7,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:isw-11",
+   "source_id": "isw-11",
+   "question": "should_stip_auth",
+   "edit": "delete",
+   "word_start": 7,
+   "word_len": 5,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:isw-12",
+   "source_id": "isw-12",
+   "question": "is_permanent_redireect",
+   "edit": "double",
+   "word_start": 13,
+   "word_len": 8,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:isw-13",
+   "source_id": "isw-13",
+   "question": "dict_from_cooiejar",
+   "edit": "delete",
+   "word_start": 10,
+   "word_len": 9,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:kw-01",
+   "source_id": "kw-01",
+   "question": "REQUESTS_CA_BUNDLE environment varjable",
+   "edit": "substitute",
+   "word_start": 31,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:kw-03",
+   "source_id": "kw-03",
+   "question": "ISO-8859-1 default charseet for text content",
+   "edit": "double",
+   "word_start": 19,
+   "word_len": 7,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:kw-06",
+   "source_id": "kw-06",
+   "question": "4 Ps of Presentatiob",
+   "edit": "substitute",
+   "word_start": 8,
+   "word_len": 12,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:kw-08",
+   "source_id": "kw-08",
+   "question": "Leky ReLU",
+   "edit": "delete",
+   "word_start": 0,
+   "word_len": 5,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:lit-01",
+   "source_id": "lit-01",
+   "question": "Esceeded 30 redirects.",
+   "edit": "substitute",
+   "word_start": 0,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:lit-03",
+   "source_id": "lit-03",
+   "question": "Invalid URL: No scheme suupplied",
+   "edit": "double",
+   "word_start": 23,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:lit-08",
+   "source_id": "lit-08",
+   "question": "Invalid URL: No host suppllied",
+   "edit": "double",
+   "word_start": 21,
+   "word_len": 8,
+   "qtype": "keyword"
+  },
+  {
+   "id": "typo:lst-01",
+   "source_id": "lst-01",
+   "question": "List all the stps for writing a report, in order.",
+   "edit": "delete",
+   "word_start": 13,
+   "word_len": 5,
+   "qtype": "list_all"
+  },
+  {
+   "id": "typo:lst-02",
+   "source_id": "lst-02",
+   "question": "What are all the reeasons a report gets written, according to the notes?",
+   "edit": "double",
+   "word_start": 17,
+   "word_len": 7,
+   "qtype": "list_all"
+  },
+  {
+   "id": "typo:lst-03",
+   "source_id": "lst-03",
+   "question": "Give me every point lisetd on why reports matter.",
+   "edit": "swap",
+   "word_start": 20,
+   "word_len": 6,
+   "qtype": "list_all"
+  },
+  {
+   "id": "typo:lst-04",
+   "source_id": "lst-04",
+   "question": "Enumerate the strategies the material gives for writing a reoprt well.",
+   "edit": "swap",
+   "word_start": 58,
+   "word_len": 6,
+   "qtype": "list_all"
+  },
+  {
+   "id": "typo:lst-05",
+   "source_id": "lst-05",
+   "question": "List the different ways of delivering a speechh and what each one suits best.",
+   "edit": "double",
+   "word_start": 40,
+   "word_len": 6,
+   "qtype": "list_all"
+  },
+  {
+   "id": "typo:lst-07",
+   "source_id": "lst-07",
+   "question": "List every do and every don't for passing inflrmation to others.",
+   "edit": "substitute",
+   "word_start": 42,
+   "word_len": 11,
+   "qtype": "list_all"
+  },
+  {
+   "id": "typo:lst-08",
+   "source_id": "lst-08",
+   "question": "Which kinde of charts and diagrams are covered, and what is each one used for?",
+   "edit": "substitute",
+   "word_start": 6,
+   "word_len": 5,
+   "qtype": "list_all"
+  },
+  {
+   "id": "typo:mh-01",
+   "source_id": "mh-01",
+   "question": "When a redirect turns my request into a GET, which status codes cayse that, and is the request body kept?",
+   "edit": "substitute",
+   "word_start": 64,
+   "word_len": 5,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:mh-02",
+   "source_id": "mh-02",
+   "question": "If proxies come from both my environment and the call itself, which one wins and where is that decide?",
+   "edit": "delete",
+   "word_start": 95,
+   "word_len": 7,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:mh-03",
+   "source_id": "mh-03",
+   "question": "Which haders does a fresh session send by default, and where does the compression list in them come from?",
+   "edit": "delete",
+   "word_start": 6,
+   "word_len": 7,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:mh-04",
+   "source_id": "mh-04",
+   "question": "How does digest loign react to a 401 challenge, and how does it hook itself into the response?",
+   "edit": "swap",
+   "word_start": 16,
+   "word_len": 5,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:mh-05",
+   "source_id": "mh-05",
+   "question": "If a file I'm uploading can't be wound back to the satrt during a redirect, what error do I get and where does that happen?",
+   "edit": "swap",
+   "word_start": 51,
+   "word_len": 5,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:mh-06",
+   "source_id": "mh-06",
+   "question": "Where is the default size of the connection pool set, and how is it handed to ullib3?",
+   "edit": "delete",
+   "word_start": 78,
+   "word_len": 6,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:mh-08",
+   "source_id": "mh-08",
+   "question": "How is the right transpotr adapter picked for a URL, and how are mounted prefixes kept in order?",
+   "edit": "swap",
+   "word_start": 17,
+   "word_len": 9,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:mh-09",
+   "source_id": "mh-09",
+   "question": "Compared with a proect report, when is a feasibility report written and what decision does each one support?",
+   "edit": "delete",
+   "word_start": 16,
+   "word_len": 7,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:mh-11",
+   "source_id": "mh-11",
+   "question": "In the school cleanliness evaluation, how much did the cleanliness scor improve and what was recommended afterwards?",
+   "edit": "delete",
+   "word_start": 67,
+   "word_len": 5,
+   "qtype": "multi_hop"
+  },
+  {
+   "id": "typo:msp-03",
+   "source_id": "msp-03",
+   "question": "resolve_redierct",
+   "edit": "swap",
+   "word_start": 8,
+   "word_len": 8,
+   "qtype": "exact_identifier"
+  },
+  {
+   "id": "typo:par-01",
+   "source_id": "par-01",
+   "question": "Can I reuse one network connection across many calls to the same websitee instead of opening a new one every time?",
+   "edit": "double",
+   "word_start": 65,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:par-02",
+   "source_id": "par-02",
+   "question": "How do I read a very large repy gradually rather than pulling all of it into memory at once?",
+   "edit": "delete",
+   "word_start": 27,
+   "word_len": 5,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:par-03",
+   "source_id": "par-03",
+   "question": "What stops my progrma hanging forever when a server never replies?",
+   "edit": "swap",
+   "word_start": 14,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:par-05",
+   "source_id": "par-05",
+   "question": "How do I attach an imaeg alongside ordinary form fields in one submission?",
+   "edit": "swap",
+   "word_start": 19,
+   "word_len": 5,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:par-07",
+   "source_id": "par-07",
+   "question": "How can I let the library talk to a server whose certificate my machine does not trus?",
+   "edit": "delete",
+   "word_start": 81,
+   "word_len": 5,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:par-08",
+   "source_id": "par-08",
+   "question": "How do I stay logged in across a sequennce of calls without re-sending my credentials each time?",
+   "edit": "double",
+   "word_start": 33,
+   "word_len": 8,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:par-09",
+   "source_id": "par-09",
+   "question": "How do I stop the library picing up sign-in details stored in a file in my home directory?",
+   "edit": "delete",
+   "word_start": 26,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:pp-01",
+   "source_id": "pp-01",
+   "question": "Can I give the initial handshake a shortt limit but let the server take longer to actually send data back?",
+   "edit": "double",
+   "word_start": 35,
+   "word_len": 5,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:pp-02",
+   "source_id": "pp-02",
+   "question": "How can I find out how long the serverr took to answer me?",
+   "edit": "double",
+   "word_start": 32,
+   "word_len": 6,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:pp-03",
+   "source_id": "pp-03",
+   "question": "Is there an easy way to follow the next-page pointer an API puts in its reply metdaata?",
+   "edit": "swap",
+   "word_start": 78,
+   "word_len": 8,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:pp-04",
+   "source_id": "pp-04",
+   "question": "Why might the size sent for my uplpad be wrong if I opened the file without the b flag?",
+   "edit": "substitute",
+   "word_start": 31,
+   "word_len": 6,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:pp-07",
+   "source_id": "pp-07",
+   "question": "How do I get the reply bytes exactlly as they came over the network, without automatic unpacking?",
+   "edit": "double",
+   "word_start": 29,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:pp-09",
+   "source_id": "pp-09",
+   "question": "If a site moves me from plain http to https on the same macine, is my login header kept?",
+   "edit": "delete",
+   "word_start": 56,
+   "word_len": 7,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:pp-10",
+   "source_id": "pp-10",
+   "question": "Why isn't my connection going back to be reussed after I make a call?",
+   "edit": "double",
+   "word_start": 41,
+   "word_len": 6,
+   "qtype": "paraphrase"
+  },
+  {
+   "id": "typo:rid-01",
+   "source_id": "rid-01",
+   "question": "What is this reppository?",
+   "edit": "double",
+   "word_start": 13,
+   "word_len": 10,
+   "qtype": "repo_identity"
+  },
+  {
+   "id": "typo:rid-03",
+   "source_id": "rid-03",
+   "question": "How do I install this libary?",
+   "edit": "delete",
+   "word_start": 22,
+   "word_len": 7,
+   "qtype": "repo_identity"
+  },
+  {
+   "id": "typo:rid-04",
+   "source_id": "rid-04",
+   "question": "What featurres does this project offer?",
+   "edit": "double",
+   "word_start": 5,
+   "word_len": 8,
+   "qtype": "repo_identity"
+  },
+  {
+   "id": "typo:rid-06",
+   "source_id": "rid-06",
+   "question": "Cloning this repo fails with a bad commit timestamp errro - how do I get around it?",
+   "edit": "swap",
+   "word_start": 52,
+   "word_len": 5,
+   "qtype": "repo_identity"
+  }
+ ]
+}

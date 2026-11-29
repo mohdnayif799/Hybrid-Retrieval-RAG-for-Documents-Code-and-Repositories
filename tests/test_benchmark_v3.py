@@ -343,17 +343,29 @@ def test_scoring_refuses_unfrozen_set_without_flag(monkeypatch, tmp_path):
 # ── freshness of committed results ──────────────────────────────────────────
 
 def test_committed_v3_results_match_the_code():
-    """Committed results must come from the committed retrieval code and query set."""
+    """
+    Committed dev results must come from the committed retrieval code and
+    query set.
+
+    Between v4 Phase 3 and Phase 6 this checks the DEV-ONLY results
+    (results_dev.json, `python -m benchmark.v3.evaluate --split dev`): a
+    retrieval change must not force a re-run that would also score holdout.
+    PR #6's full results, which include holdout's first look, are kept
+    unchanged as results_phase12.json and are not checked here. Holdout's
+    second and final look comes in Phase 6.
+    """
     from benchmark.v3 import evaluate as E
 
-    if not os.path.exists(E.RESULTS_PATH):
-        pytest.skip("no committed v3 results yet")
-    with open(E.RESULTS_PATH, encoding="utf-8") as handle:
-        recorded = json.load(handle)["fingerprint"]
-    stale = [path for path, digest in E.fingerprint().items() if recorded.get(path) != digest]
+    if not os.path.exists(E.DEV_RESULTS_PATH):
+        pytest.skip("no committed dev results yet")
+    with open(E.DEV_RESULTS_PATH, encoding="utf-8") as handle:
+        recorded = json.load(handle)
+    assert recorded["scored_split"] == "dev", "results_dev.json must hold the dev split only"
+    stale = [path for path, digest in E.fingerprint().items()
+             if recorded["fingerprint"].get(path) != digest]
     assert not stale, (
-        f"benchmark/v3/results.json is stale for {stale}: re-run "
-        "`python -m benchmark.v3.evaluate` and commit the new results")
+        f"benchmark/v3/results_dev.json is stale for {stale}: re-run "
+        "`python -m benchmark.v3.evaluate --split dev` and commit the new results")
 
 
 # ── new metrics ──────────────────────────────────────────────────────────────
@@ -473,3 +485,31 @@ def test_harness_refuses_to_score_production_without_its_reranker(tmp_path, monk
             E.make_arms(store)
     finally:
         rr.reset_for_tests()
+
+
+# ── the synthetic typo set (v4 Phase 3) is frozen before any corrector ──────
+
+def test_the_typo_set_is_frozen_and_reproducible():
+    from benchmark.v3 import typo_variants as T
+
+    frozen = T.verify()                                   # raises if either file changed
+    assert frozen == {**T.build(), "rules": frozen["rules"]}
+    splits = __import__("benchmark.v3.freeze", fromlist=["x"]).load_split_assignments()
+    assert all(splits[item["source_id"]] == "dev" for item in frozen["items"])
+    assert all(item["qtype"] not in ("misspelled", "unanswerable") for item in frozen["items"])
+
+
+def test_a_typo_variant_edits_one_eligible_word_and_never_its_first_letter():
+    import random
+
+    from benchmark.v3 import typo_variants as T
+
+    v = T.variant("x-1", "How does PreparedRequest handle redirects?")
+    assert v is not None and v["question"] != "How does PreparedRequest handle redirects?"
+    word = "How does PreparedRequest handle redirects?"[v["word_start"]:v["word_start"] + v["word_len"]]
+    assert word in ("handle", "redirects")                # not the identifier, not a stopword
+    assert v["question"][v["word_start"]] == word[0]
+    assert T.variant("x-2", "PreparedRequest") is None    # nothing eligible
+    for seed in range(50):
+        typo, _ = T.misspell("redirects", random.Random(seed))
+        assert typo != "redirects" and typo[0] == "r"

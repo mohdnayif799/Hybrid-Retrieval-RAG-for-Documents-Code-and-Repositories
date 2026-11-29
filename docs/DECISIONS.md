@@ -8,7 +8,7 @@ frozen into a 70/30 dev/holdout split before anything was scored.
 Decisions were made on **dev** (113 answerable queries). **Holdout** (49) was
 scored once, after the configuration was fixed, to confirm. Differences are
 paired, with 95% bootstrap intervals; `*` means the interval excludes 0. Full
-tables are in [`benchmark/v3/RESULTS.md`](../benchmark/v3/RESULTS.md).
+tables are in [`benchmark/v3/RESULTS_phase12.md`](../benchmark/v3/RESULTS_phase12.md).
 
 ## Phase 1+2 (2026-11): candidate pool + cross-encoder reranker
 
@@ -678,3 +678,298 @@ paraphrase, 3 keyword, 2 exact_identifier, 2 list_all, 2 misspelled,
    the judge catches ungrounded ones. The lst-05 disagreement between the
    judge and the item check (Phase 2b) is the only evidence so far on that
    point.
+
+## v4 Phase 3: query understanding (typos and intent)
+
+### Pre-registered before any corrector or intent rule existed (2026-11-28)
+
+Committed together with the frozen synthetic typo set, before
+`src/query_understanding.py` was written. None of this changes after
+results are seen.
+
+**The synthetic typo set** (`benchmark/v3/typo_set.json`, generator
+`typo_variants.py`, SHA-256s in `typo_freeze.json`, seed 20261128):
+* **98 variants:** one seeded misspelling in each answerable dev question
+  that has an eligible word (letters only, 5+, not a stopword, not an
+  identifier; the first letter is never edited).
+* **Skipped:** 8 dev questions, all bare identifiers, with no eligible word.
+* **Edits:** 24 swaps, 26 deletions, 27 doubled letters, 21
+  neighbouring-key substitutions.
+* **Real-word typos are kept** and reported separately, because a corrector
+  cannot fix them.
+* No holdout question is read.
+
+**Caveat:** every synthetic typo is a single edit, exactly the kind of error
+an edit-distance corrector is built to fix, so this set flatters it. The 7
+real misspelled dev questions are the honest test.
+
+**Success criteria** for shipping the deterministic corrector, all on dev:
+1. **Clean questions are left alone.** Clean means the 120 dev questions
+   that are not of type "misspelled" (106 answerable, 14 unanswerable).
+   Pass if the corrector changes none of them, or every changed answerable
+   one keeps its Hit@5.
+   * Adjusted before measuring: changed unanswerable questions are counted
+     and listed too, since their retrieval changes.
+   * If ANY clean question changes, even one that keeps its Hit@5, the
+     Phase 2 generation results no longer cover it. Those questions are
+     listed and re-answered and re-judged (a few cents, laptop) before
+     merging. The generation rerun is skipped only when 0 clean questions
+     change.
+2. **Synthetic typo set: correction recovers at least half of the Hit@5
+   lost to typos.**
+   * loss = Hit@5 on the 98 source questions − Hit@5 on their typo
+     variants, without correction;
+   * recovered = Hit@5 with correction − Hit@5 without, both on the typo
+     variants;
+   * pass if recovered ≥ loss / 2.
+   * Adjusted before measuring: if the typos cost fewer than 4 Hit@5 hits,
+     half of that is within noise. The criterion then becomes "correction
+     makes no typo variant lose its Hit@5". Breakages (variants that hit
+     before correction and miss after) are listed in either case.
+3. **The 7 real misspelled dev questions:** each one is reported (rank before
+   and after, whether the query changed). No pass/fail: n is too small.
+   msp-06 is the known retrieval miss.
+4. **Latency:** correction takes under 20 ms per query at the 95th
+   percentile, on a 1,000-chunk test store with the index built. The
+   one-off index build time is reported separately, and the same is
+   measured on the real 1,222-chunk v3 store.
+
+**The LLM rewrite comparison.** One flash-lite rewrite per question (typo fix
+plus standalone query), run on the laptop under a $0.30 cap, scored on the
+same sets.
+* It "beats the corrector by more than the noise" only if the paired 95%
+  bootstrap interval of the Hit@5 difference (rewrite minus corrector), on
+  the synthetic set plus the 7 real misspelled questions, lies entirely
+  above 0.
+* Otherwise the deterministic corrector ships.
+
+**Intent** (fact / list / explain / summary) has no pass/fail criterion in
+Phase 3. Phases 4 and 5 use it.
+* **The labels** (`benchmark/v3/intent_labels.yaml`) are written from the
+  question text only and committed BEFORE the rules are written. The
+  labeler is **claude-ai, not a human**.
+* **The rules** follow the patterns already listed in `docs/ROADMAP_v4.md`
+  (Phase 3, written in Phase 0).
+* **Reported:** accuracy per class and the confusions by question id.
+
+**Decision.**
+* **Ship** the deterministic corrector only if criteria 1, 2 and 4 pass and
+  the LLM rewrite does not beat it by more than the noise. Then merge once
+  CI is green, and check the deploy and live health.
+* **If any criterion fails,** do not merge; report and stop.
+
+### Results on dev (2026-11-28; the pre-registration above is unchanged)
+
+Measured with `python -m benchmark.v3.query_eval --store chroma_bench_v3_gen`
+on the exact v3 store (1,222 chunks), dev only. Results:
+`benchmark/v3/results_phase3.json` (ids, ranks, counts and booleans; no text).
+
+**Criterion 1, clean questions: PASS.**
+* **2 of 120 changed:** `dfa-02` and `dpp-01`, both answerable; no
+  unanswerable question changed.
+* **Both keep Hit@5.** In each, a British -ise/-ising spelling was
+  normalised to the corpus's US spelling, so the top 5 changed.
+* **The other 118 were retrieved with correction on and off through the
+  production path, and every top 5 was identical.** So their answers cannot
+  change.
+* **As pre-registered, `dfa-02` and `dpp-01` are re-answered and re-judged
+  on the laptop before merging** (see "Still to run" below).
+
+**Criterion 2, synthetic typo set: PASS.**
+
+| Hit@5 on 98 | Source question | Typo, no correction | Typo, corrected |
+|---|---|---|---|
+| Hits | 81 | 77 | 81 |
+
+* **loss = 4 hits, recovered = 4.** The loss is exactly at the 4-hit
+  threshold, so the half-recovery rule applies: 4 ≥ 2.
+* **Paired difference** (corrected − not corrected): Hit@5 +4.1 points
+  [0.0, +9.2]; MRR@5 +1.4 [−2.2, +5.4].
+* **The typos cost little.** 6 variants lost their hit, and 2 gained one by
+  chance, for a net loss of only 4. All 4 net lost hits are substitutions
+  (19 → 15); deletions, doubled letters and swaps cost nothing net, because
+  dense retrieval and the reranker absorb most single-letter typos.
+* **Recovered:** 5 of the 6 lost hits (`typo:dex-01`, `dfa-11`, `lit-01`,
+  `lst-02`, `lst-07`).
+* **Not recovered:** `typo:isw-13`. The corrector left the word alone.
+* **The one breakage, `typo:con-07`, is not a wrong correction.** The
+  corrector restores the source question exactly. The source question
+  itself misses (no gold in the top 5), and the typo had happened to reach
+  rank 3.
+* **What the corrector did:**
+  * 89 non-word typos: it changed 70 and restored the exact source question
+    in 66.
+  * Of the other 4 changed: 2 are the same British-spelling normalisation
+    as above (the typo itself was fixed). 2 are wrong corrections
+    (`typo:dpp-04`, `typo:mh-01`); neither costs a hit.
+  * It left 19 alone (no candidate, ambiguous, or protected).
+  * 9 real-word typos: it changed none, as designed.
+* **Caveat (as pre-registered):** every synthetic typo is a single edit, so
+  this set flatters an edit-distance corrector. The real misspelled questions
+  below are the honest test.
+
+**Criterion 3, the 7 real misspelled dev questions** (rank of the first gold
+chunk, no correction → corrected; no pass/fail):
+
+| id | Before | After | Words fixed |
+|---|---|---|---|
+| msp-02 | miss | 1 | 2 |
+| msp-05 | 2 | 2 | 2 |
+| msp-06 | miss | 2 | 2 |
+| msp-07 | 1 | 1 | 2 |
+| msp-09 | 1 | 1 | 1 |
+| msp-11 | 2 | 1 | 2 |
+| msp-12 | miss | 1 | 2 |
+
+* **Hit@5 4/7 → 7/7; Hit@1 2/7 → 5/7.**
+* **msp-06, the known retrieval miss, is now at rank 2.**
+* One of msp-07's two changes turned a rare, correctly spelled word into a
+  corpus word one edit away (the gold chunk stays at rank 1).
+* This closes `benchmark/v3/README.md` open item 6 on dev.
+
+**Criterion 4, latency: PASS.**
+
+| Store | p50 | p95 | Max | Index build |
+|---|---|---|---|---|
+| 1,000-chunk synthetic (as in the unit test) | 0.06 ms | 0.23 ms | 0.59 ms | 0.41 s |
+| v3 store, 1,222 chunks (dev + typo questions) | 0.02 ms | 0.20 ms | 0.34 ms | 0.14 s |
+
+* Two orders of magnitude under the 20 ms budget.
+* **The index build is paid once per store,** on its first query, and cached
+  with the store's BM25 index.
+
+**Memory (the roadmap's risk; not a criterion).**
+* **The first version kept the delete index as a dict of strings: 30 MB per
+  store.** Production keeps up to 40 stores (`RAG_STORE_MAX_COUNT`), which
+  would be up to about 1.2 GB.
+* **Changed before this write-up:** the index now keeps each key's hash in a
+  sorted numpy array, beside the id of its word. It holds **2.4 MB** for the
+  v3 store (15 MB transient while building), and it builds in 0.14 s instead
+  of 0.50 s.
+* **The corrections are identical.** A hash collision can only add a
+  candidate, and every candidate is still verified with Damerau-Levenshtein.
+  * The full measurement was re-run, and every per-question result matched
+    the dict version.
+  * A unit test compares the index with brute force over every vocabulary
+    word (1,200+ probes).
+
+**Intent, against `intent_labels.yaml` (labeler claude-ai, an AI, not a
+human: a cross-model check, not human validation).** 99/127 = 78.0%.
+
+| Class | Labelled | Rule predicted | Correct | Recall | Precision |
+|---|---|---|---|---|---|
+| fact | 75 | 102 | 75 | 100% | 73.5% |
+| list | 23 | 10 | 10 | 43.5% | 100% |
+| explain | 27 | 15 | 14 | 51.9% | 93.3% |
+| summary | 2 | 0 | 0 | 0% | n/a |
+
+* **Confusions by id (label → rule).** 27 of 28 are rules falling back to
+  fact:
+  * list → fact: `ddi-03`, `ddi-04`, `ddi-05`, `ddi-06`, `dfa-07`,
+    `dfa-08`, `dfa-10`, `dpp-01`, `kw-06`, `msp-11`, `rid-04`, `una-07`;
+  * explain → fact: `con-02`, `con-05`, `con-07`, `dco-01`, `dco-02`,
+    `dco-05`, `dco-10`, `ddi-07`, `dpp-05`, `mh-08`, `una-08`, `una-17`,
+    `una-18`;
+  * summary → fact: `rid-01`, `una-05`;
+  * list → explain: `lst-03`.
+* **Reading.** When a rule fires it is nearly always right: list 100% and
+  explain 93% precision. But the roadmap's patterns miss half of the list
+  and explain questions. A miss falls back to fact, which is today's
+  behaviour, so a miss costs nothing until Phases 4 and 5 act on intent.
+* **For Phases 4 and 5.** These labels have now been seen. A rule changed
+  after this point and scored against them is no longer a held-out check,
+  and has to be reported that way.
+
+**Differences from the roadmap's Phase 3 plan.**
+* **The English list:** 21,358 words from the bert-base-uncased vocabulary
+  (Apache-2.0, `src/data/english_words.txt`), not the planned ≈30k
+  MIT/public-domain list.
+* **Two safeguards added before any measurement:** morphological protection
+  and the first-letter rule. An existing unit test caught "rewritten" →
+  "written".
+* **Intent is computed and logged only.** `src/rag_chain.py` does not use
+  it yet (Phases 4 and 5 will).
+* **The index is built on each store's first query,** not only on a query
+  that has a candidate word.
+
+**Laptop runs (2026-11-29), results in `benchmark/v3/generation/results/`.**
+
+1. **The LLM rewrite comparison** (`rewrite_dev.json`).
+   * **Setup:** flash-lite, thinking minimal, temperature 0. 225 new calls,
+     $0.017.
+   * **Scoring set:** the 98 synthetic variants plus the 7 real misspelled
+     questions.
+
+   | Hit@5 on 105 | No correction | Corrector | LLM rewrite |
+   |---|---|---|---|
+   | Synthetic (98) | 77 | 81 | 80 |
+   | Real misspelled (7) | 4 | 7 | 7 |
+   | Total | 81 | 88 | 87 |
+
+   * **Rewrite − corrector: Hit@5 −0.95 points [−3.8, +1.9].** The interval
+     does not lie above 0, so by the pre-registered rule **the rewrite does
+     not beat the corrector.**
+   * **Who wins where:** the rewrite wins `typo:isw-13` (the word the
+     corrector left alone); the corrector wins `typo:dco-09` and
+     `typo:dex-01`.
+   * The rewrite gives the same rank as the corrector on all 7 real
+     misspelled questions.
+   * **On the 120 clean questions,** the rewrite changed only `lst-03`, with
+     no Hit@5 change.
+   * **On the laptop, the corrector arm reproduced the sandbox numbers
+     exactly** (synthetic 77 → 81, misspelled 4 → 7).
+   * **Cost of the alternative:** the rewrite would add one more Gemini call
+     per question (0.5-1.5 s), against 0.2 ms for the corrector.
+2. **The targeted re-answer** (`dev_typo.json`, compared with
+   `dev_refusal` in `compare_dev_refusal_vs_typo.json`).
+   * **Setup:** the shipped prompt (`71d923dbc90a`) and judge
+     (gemini-3.7-flash). 18 new calls, 236 cached, $0.022.
+   * **The new calls were exactly the 9 questions whose top 5 changed**
+     (`dfa-02`, `dpp-01` and the 7 misspelled questions), one answer and one
+     judge call each. Every other answer and verdict was served from the
+     cache unchanged.
+   * **No regression:** correct goes up for 1 question (`msp-12`, from
+     refused to answered and judged partial) and down for 0. Grounded is
+     100%, and unanswerable questions are refused 14/14. Nothing flipped to
+     refused or to ungrounded.
+   * **The pre-registered clean check holds:** `dfa-02` and `dpp-01` keep
+     their verdicts.
+   * **Misspelled questions:** wrongly refused 1/7 → 0/7; correct score
+     86 → 93.
+   * **compare.py's "OVERALL: FAIL" on the laptop is not a failure.**
+     * It applied Phase 2b's criterion "answer-step refusals remaining":
+       4 of 4 remain (`crs-05`, `dfa-09`, `mh-02`, `pp-03`).
+     * That criterion judges a change of answer prompt. Both runs used the
+       same prompt, which compare.py itself warned about, so an unchanged
+       prompt cannot fix those refusals.
+     * It is not a Phase 3 criterion and not a regression.
+     * compare.py now reports every 2b criterion as "n/a (same prompt)"
+       when the prompt hashes match, and OVERALL as n/a (with a test). The
+       committed comparison file was regenerated that way, from the same two
+       results files.
+   * **Fingerprints:** the laptop results carry different code fingerprints
+     for the `src/` files. A Windows checkout has CRLF line endings, and
+     `evaluate.sha256_path` hashes raw bytes. The code is the same; the
+     retrieval numbers reproduce exactly.
+
+**Decision: ship the deterministic corrector.** Criteria 1, 2 and 4 pass.
+The LLM rewrite does not beat the corrector beyond the noise, and the
+re-answer shows no regression.
+
+**Leftovers for later phases** (measured here, not addressed by Phase 3):
+* **Multi-hop answers:** correct_yes is 3/15 (20%) on dev, unchanged by
+  Phase 3. This is for Phase 4 or a later answer-prompt phase.
+* **8 answerable questions are still refused because their gold chunk is
+  not retrieved:** `con-05`, `crs-07`, `dco-09`, `dpa-02`, `dpp-02`,
+  `isw-10`, `lit-04`, `par-05`.
+  * That is a retrieval miss, so the refusal is right for the answer step.
+  * It needs retrieval work (e.g. benchmark/v3/README.md open item 11, or
+    neighbour expansion), not a prompt change.
+
+**The whole dev split** (`results_dev.json` against Phase 1+2's dev
+numbers in `results_phase12.json`, same exact store):
+* Production Hit@5 81.4% → 84.1%, Hit@1 54.9% → 57.5%, MRR@5 0.644 →
+  0.670, Recall@20 89.5% → 90.4%.
+* **Only 9 of 127 top-5 lists differ:** the 2 clean changes and the 7
+  misspelled questions.
+* **3 Hit@5 flips, all gains:** `msp-02`, `msp-06`, `msp-12`.

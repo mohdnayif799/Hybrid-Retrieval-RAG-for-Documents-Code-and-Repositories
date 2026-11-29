@@ -9,7 +9,7 @@ No Gemini call is made: retrieval happens before generation.
 > (`manifest.json`, 127 dev / 54 holdout) before anything was scored. The
 > Phase-0 baseline is in [RESULTS_phase0.md](RESULTS_phase0.md). The current
 > pipeline (candidate pool + reranker) against that baseline is in
-> [RESULTS.md](RESULTS.md); configuration was chosen on dev, and holdout was
+> [RESULTS_phase12.md](RESULTS_phase12.md); configuration was chosen on dev, and holdout was
 > scored once. Why each choice was made: [docs/DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Why v3
@@ -31,7 +31,9 @@ its "no significant difference" result uninformative:
 | `queries.yaml` | The frozen query set: v2's 93 queries plus 88 new ones (review edits recorded in each query's notes) |
 | `split.json`, `manifest.json` | The stratified 70/30 dev/holdout split and the SHA-256 freeze manifest |
 | `REVIEW.md` | Generated review sheet: every new query and every new label, with the exact text each span covers |
-| `results.json`, `RESULTS.md` | Current pipeline vs baseline: raw per-query results and the generated report |
+| `results_dev.json` | The current pipeline on the dev split only: what the freshness test checks from v4 Phase 3 until Phase 6 |
+| `results_phase12.json`, `RESULTS_phase12.md` | Phase 1+2 against the baseline, dev and holdout (holdout's first look), kept unchanged |
+| `results.json`, `RESULTS.md` | Written again only by v4 Phase 6 (holdout's second and final look) |
 | `results_phase0.json`, `RESULTS_phase0.md` | The Phase-0 baseline, kept unchanged |
 | `baseline_v3.py` | Frozen copy of the pre-Phase-1 retriever (the `baseline_v3` arm) |
 | `corpus.py` | Loads the v2 corpus through the real ingestion and chunking code; verifies the repository by a content digest |
@@ -41,7 +43,10 @@ its "no significant difference" result uninformative:
 | `stats.py` | Paired percentile bootstrap |
 | `evaluate.py` | The harness (`python -m benchmark.v3.evaluate`) |
 | `freeze.py` | Split and freeze (`python -m benchmark.v3.freeze --verify`) |
-| `report.py` | Regenerates `RESULTS.md` from `results.json` |
+| `report.py` | Renders a report from a results file (`--results`, `--out`) |
+| `typo_variants.py`, `typo_set.json`, `typo_freeze.json` | v4 Phase 3: the frozen synthetic typo set (one seeded misspelling per answerable dev question, 98 variants) and its SHA-256 freeze |
+| `intent_labels.yaml` | v4 Phase 3: intent labels for the 127 dev questions (labeler claude-ai, an AI; written before the rules) |
+| `query_eval.py`, `results_phase3.json` | v4 Phase 3: the typo corrector and intent rules measured on dev (`python -m benchmark.v3.query_eval --store chroma_bench_v3_gen`) |
 
 ## Ground truth
 
@@ -110,14 +115,17 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
 
 1. **Done:** freeze (stratified 70/30 split, seed 20261123, SHA-256 manifest over
    `queries.yaml`, `split.json` and `gold.py`; the harness and a CI test refuse to
-   proceed if any of them change) and the baseline ([RESULTS.md](RESULTS.md)).
-   `results.json` records hashes of the retrieval code, the frozen files and the
-   harness, and a CI test fails when they no longer match, so a retrieval change
-   must ship with re-run results.
+   proceed if any of them change) and the baseline ([RESULTS_phase0.md](RESULTS_phase0.md)).
+   The committed results record hashes of the retrieval code, the frozen files
+   and the harness, and a CI test fails when they no longer match, so a
+   retrieval change must ship with re-run results. Since v4 Phase 3 that test
+   checks `results_dev.json` (dev only).
 2. **Tuning discipline:** decisions are made on `dev`; `holdout` is scored to
    confirm a change once, not to choose between variants. Phase 1+2 followed
    this: Part A experiments were dev-only, and holdout was scored once, in the
-   run behind RESULTS.md.
+   run behind RESULTS_phase12.md. From v4 Phase 3 until Phase 6, retrieval
+   changes are measured with `--split dev` only (results_dev.json); holdout's
+   second and final look is Phase 6.
 3. **Multi-turn query rewriting is not covered.** After the first message of a
    chat, production does not retrieve with the user's words. `src/rag_chain.py`
    first asks Gemini to rewrite the follow-up into a standalone query, and
@@ -135,10 +143,12 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
    the new one, with or without the README pin; holdout's `rid-05` (author and
    license, two parts) misses too. The README's opening is not retrieved for
    identity questions phrased without its vocabulary.
-6. **Misspelled code queries.** Still 0 of 4 at Hit@1 on dev (`msp-02`,
-   `msp-06` are not retrieved at all; `msp-05`, `msp-11` reach rank 2).
-   Fixing them needs query rewriting or spelling correction before retrieval,
-   which needs the Gemini key (see item 3).
+6. **Misspelled code queries: addressed on dev by v4 Phase 3.** Before, 0 of
+   4 misspelled code queries were at Hit@1 on dev (`msp-02` and `msp-06` not
+   retrieved at all). The deterministic typo corrector (`src/query_understanding.py`)
+   takes the 7 real misspelled dev questions from Hit@5 4/7 to 7/7 and Hit@1
+   2/7 to 5/7 (`msp-06` reaches rank 2). Holdout's misspelled questions are
+   scored only in v4 Phase 6. Details: docs/DECISIONS.md, v4 Phase 3.
 7. **Code multi-hop.** Dev Hit@5 63.6% (baseline 45.5%), but all-parts@5 for
    multi-part queries is still 20% on dev: the top 5 rarely holds every piece of
    a multi-part answer.
