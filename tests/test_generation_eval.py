@@ -516,6 +516,31 @@ def test_the_comparison_scores_the_phase_2b_criteria():
     assert out["by_group"]["shape:bare"]["n"] == 3
 
 
+def test_with_the_same_answer_prompt_the_2b_criteria_are_not_applicable(capsys):
+    """A retrieval change re-answered with the shipped prompt (Phase 3): the
+    answer-step refusals cannot be fixed by an unchanged prompt, so no FAIL."""
+    from benchmark.v3.generation import compare as C
+
+    rows = {"eid-01": ("exact_identifier", "bare", REFUSED),
+            "kw-01": ("keyword", "bare", {}),
+            "una-01": ("unanswerable", "sentence", {"refused": "yes", "grounded": "na"})}
+    wr = {"all_parts_in_context": ["eid-01"], "some_parts_in_context": [],
+          "gold_not_in_context": []}
+    base = _run(rows, wrong_refusals=wr, prompt="p1")
+    new = _run(rows, prompt="p1", tag="typo")
+    assert C.check_comparable(base, new) == ["the answer prompt is the same in both runs"]
+    out = C.compare(base, new)
+    assert out["passes"] is None and not out["criteria_apply"]
+    crit = out["criteria"]["answer_step_refusals_remaining"]
+    assert crit["pass"] is None and crit["would_pass"] is True and crit["value"] == "1 of 1"
+    assert all(c["status"] == C.NA_SAME_PROMPT for c in out["criteria"].values())
+    C.print_report({**out, "shape": {}}, base, new, [])
+    printed = capsys.readouterr().out
+    assert "FAIL" not in printed and "OVERALL: n/a (same prompt)" in printed
+    # A changed prompt is still judged as before.
+    assert C.compare(base, _run(rows, prompt="p2", tag="x"))["passes"] in (True, False)
+
+
 def test_runs_with_different_judges_are_not_compared():
     from benchmark.v3.generation import compare as C
 

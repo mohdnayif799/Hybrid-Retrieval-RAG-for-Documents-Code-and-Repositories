@@ -13,26 +13,37 @@
     "mh-02",
     "pp-03"
    ],
-   "pass": false
+   "pass": null,
+   "would_pass": false,
+   "status": "n/a (same prompt)"
   },
   "correct_up": {
    "value": "score +0.4 [+0.0, +1.3]; 1 up, 0 down",
-   "pass": true
+   "pass": null,
+   "would_pass": true,
+   "status": "n/a (same prompt)"
   },
   "unanswerable_refused": {
    "value": "14/14",
-   "pass": true
+   "pass": null,
+   "would_pass": true,
+   "status": "n/a (same prompt)"
   },
   "grounded": {
    "value": "100.0%",
-   "pass": true
+   "pass": null,
+   "would_pass": true,
+   "status": "n/a (same prompt)"
   },
   "multi_hop_correct_yes": {
    "value": "3/15 (20%), baseline 3/15 (20%)",
-   "pass": true
+   "pass": null,
+   "would_pass": true,
+   "status": "n/a (same prompt)"
   }
  },
- "passes": false,
+ "passes": null,
+ "criteria_apply": false,
  "target_set": [
   "crs-05",
   "dfa-09",

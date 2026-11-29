@@ -892,17 +892,79 @@ human: a cross-model check, not human validation).** 99/127 = 78.0%.
 * **The index is built on each store's first query,** not only on a query
   that has a candidate word.
 
-**Still to run (laptop, needs the key), before any merge.**
-1. **The LLM rewrite comparison** (`benchmark/v3/generation/rewrite_compare.py`,
-   flash-lite, cap $0.30), scored by the pre-registered noise rule.
-2. **The targeted re-answer:** a `--tag typo` generation run with the
-   shipped prompt and judge (gemini-3.7-flash), compared with `dev_refusal`.
-   * Every question whose retrieval is unchanged has an identical prompt, so
-     it is served from the cache.
-   * Only the 9 questions whose top 5 changed make new calls: `dfa-02` and
-     `dpp-01` (the pre-registered clean check), plus the 7 misspelled
-     questions, whose answers should improve.
-   * The run's new-call count (9 answers + 9 judge calls) checks this.
+**Laptop runs (2026-11-29), results in `benchmark/v3/generation/results/`.**
+
+1. **The LLM rewrite comparison** (`rewrite_dev.json`).
+   * **Setup:** flash-lite, thinking minimal, temperature 0. 225 new calls,
+     $0.017.
+   * **Scoring set:** the 98 synthetic variants plus the 7 real misspelled
+     questions.
+
+   | Hit@5 on 105 | No correction | Corrector | LLM rewrite |
+   |---|---|---|---|
+   | Synthetic (98) | 77 | 81 | 80 |
+   | Real misspelled (7) | 4 | 7 | 7 |
+   | Total | 81 | 88 | 87 |
+
+   * **Rewrite − corrector: Hit@5 −0.95 points [−3.8, +1.9].** The interval
+     does not lie above 0, so by the pre-registered rule **the rewrite does
+     not beat the corrector.**
+   * **Who wins where:** the rewrite wins `typo:isw-13` (the word the
+     corrector left alone); the corrector wins `typo:dco-09` and
+     `typo:dex-01`.
+   * The rewrite gives the same rank as the corrector on all 7 real
+     misspelled questions.
+   * **On the 120 clean questions,** the rewrite changed only `lst-03`, with
+     no Hit@5 change.
+   * **On the laptop, the corrector arm reproduced the sandbox numbers
+     exactly** (synthetic 77 → 81, misspelled 4 → 7).
+   * **Cost of the alternative:** the rewrite would add one more Gemini call
+     per question (0.5-1.5 s), against 0.2 ms for the corrector.
+2. **The targeted re-answer** (`dev_typo.json`, compared with
+   `dev_refusal` in `compare_dev_refusal_vs_typo.json`).
+   * **Setup:** the shipped prompt (`71d923dbc90a`) and judge
+     (gemini-3.7-flash). 18 new calls, 236 cached, $0.022.
+   * **The new calls were exactly the 9 questions whose top 5 changed**
+     (`dfa-02`, `dpp-01` and the 7 misspelled questions), one answer and one
+     judge call each. Every other answer and verdict was served from the
+     cache unchanged.
+   * **No regression:** correct goes up for 1 question (`msp-12`, from
+     refused to answered and judged partial) and down for 0. Grounded is
+     100%, and unanswerable questions are refused 14/14. Nothing flipped to
+     refused or to ungrounded.
+   * **The pre-registered clean check holds:** `dfa-02` and `dpp-01` keep
+     their verdicts.
+   * **Misspelled questions:** wrongly refused 1/7 → 0/7; correct score
+     86 → 93.
+   * **compare.py's "OVERALL: FAIL" on the laptop is not a failure.**
+     * It applied Phase 2b's criterion "answer-step refusals remaining":
+       4 of 4 remain (`crs-05`, `dfa-09`, `mh-02`, `pp-03`).
+     * That criterion judges a change of answer prompt. Both runs used the
+       same prompt, which compare.py itself warned about, so an unchanged
+       prompt cannot fix those refusals.
+     * It is not a Phase 3 criterion and not a regression.
+     * compare.py now reports every 2b criterion as "n/a (same prompt)"
+       when the prompt hashes match, and OVERALL as n/a (with a test). The
+       committed comparison file was regenerated that way, from the same two
+       results files.
+   * **Fingerprints:** the laptop results carry different code fingerprints
+     for the `src/` files. A Windows checkout has CRLF line endings, and
+     `evaluate.sha256_path` hashes raw bytes. The code is the same; the
+     retrieval numbers reproduce exactly.
+
+**Decision: ship the deterministic corrector.** Criteria 1, 2 and 4 pass.
+The LLM rewrite does not beat the corrector beyond the noise, and the
+re-answer shows no regression.
+
+**Leftovers for later phases** (measured here, not addressed by Phase 3):
+* **Multi-hop answers:** correct_yes is 3/15 (20%) on dev, unchanged by
+  Phase 3. This is for Phase 4 or a later answer-prompt phase.
+* **8 answerable questions are still refused because their gold chunk is
+  not retrieved:** `con-05`, `crs-07`, `dco-09`, `dpa-02`, `dpp-02`,
+  `isw-10`, `lit-04`, `par-05`.
+  * That is a retrieval miss, so the refusal is right for the answer step.
+  * It needs retrieval work (e.g. benchmark/v3/README.md open item 11, or
+    neighbour expansion), not a prompt change.
 
 **The whole dev split** (`results_dev.json` against Phase 1+2's dev
 numbers in `results_phase12.json`, same exact store):

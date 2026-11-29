@@ -452,11 +452,13 @@ bare terms and to partial questions get longer (output tokens), so
 
 ## Phase 3: Query understanding (typos and intent)
 
-**Status (2026-11-28): built and measured on dev; not merged.** Criteria 1
-(clean questions), 2 (synthetic typos) and 4 (latency) pass. The 7 real
-misspelled questions go from Hit@5 4/7 to 7/7. Intent rules: 78% against
-claude-ai labels. Still to come from the laptop: the LLM rewrite comparison
-and the targeted re-answer of the 9 questions whose retrieval changed.
+**Status (2026-11-29): CLOSED. Shipped: the deterministic typo corrector.**
+Criteria 1 (clean questions), 2 (synthetic typos) and 4 (latency) pass on dev.
+The 7 real misspelled questions go from Hit@5 4/7 to 7/7. The LLM rewrite
+does not beat the corrector (Hit@5 −0.95 points [−3.8, +1.9]). The
+re-answer of the 9 questions whose retrieval changed shows no regression.
+Intent rules score 78% against claude-ai labels, and are logged only.
+Leftovers: multi-hop correct_yes 3/15; 8 refusals caused by retrieval misses.
 Numbers and differences from this plan: docs/DECISIONS.md, v4 Phase 3.
 
 **Goal.**

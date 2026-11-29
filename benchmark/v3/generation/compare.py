@@ -8,7 +8,10 @@ use the same frozen questions, the same judge and the same judge prompt; only
 the answers may differ. Prints, with no text, and writes
 results/compare_dev_<tag>.json:
 
-* Phase 2b's success criteria, each PASS or FAIL:
+* Phase 2b's success criteria, each PASS or FAIL. They judge a change of
+  answer prompt; when both runs use the same prompt (a retrieval change
+  re-answered with the shipped prompt), each is reported as
+  "n/a (same prompt)" with its value, and OVERALL is n/a:
   1. Of the baseline's answer-step refusals (refused with every part, or some
      parts, of the gold in context), at most 3 remain.
   2. `correct` goes up, question by question: the mean paired difference of
@@ -79,6 +82,9 @@ def paired(ids: list, a: dict, b: dict, fn) -> dict | None:
     idx = S.resample_matrix(len(ids), 10_000, 20261123)
     d = S.paired_diff_ci(y, x, idx)
     return {"n": len(ids), "base": statistics.mean(x), "new": statistics.mean(y), **d}
+
+
+NA_SAME_PROMPT = "n/a (same prompt)"
 
 
 def compare(base: dict, new: dict) -> dict:
@@ -173,7 +179,19 @@ def compare(base: dict, new: dict) -> dict:
         "unanswerable_now_answered": sorted(i for i in unanswerable
                                             if b[i]["verdict"].get("refusal_correct") != "yes"),
     }
-    return {"criteria": criteria, "passes": all(c["pass"] for c in criteria.values()),
+    # The five criteria judge a CHANGE of answer prompt against the baseline.
+    # When both runs use the same prompt (e.g. a retrieval change re-answered
+    # with the shipped prompt), they do not apply: the answer-step refusals
+    # cannot be fixed by an unchanged prompt. Values stay, for reference;
+    # "pass" becomes None and the flips are what to read.
+    same_prompt = base.get("answer_prompt_sha256") == new.get("answer_prompt_sha256")
+    if same_prompt:
+        for c in criteria.values():
+            c["would_pass"] = c["pass"]
+            c["pass"] = None
+            c["status"] = NA_SAME_PROMPT
+    passes = None if same_prompt else all(c["pass"] for c in criteria.values())
+    return {"criteria": criteria, "passes": passes, "criteria_apply": not same_prompt,
             "target_set": target, "gold_not_in_context_after": no_gold_after,
             "no_gold_outcomes": {"base": no_gold_outcomes(a), "new": no_gold_outcomes(b)},
             "list_check": list_check(a, b),
@@ -258,13 +276,18 @@ def print_report(out: dict, base: dict, new: dict, warnings: list) -> None:
           f"{base['answer_prompt_sha256'][:12]} -> {new['answer_prompt_sha256'][:12]}")
     for w in warnings:
         print(f"WARNING: {w}")
-    print("\nSUCCESS CRITERIA")
+    print("\nSUCCESS CRITERIA (Phase 2b: they judge a change of answer prompt)")
     for name, c in out["criteria"].items():
-        print(f"  {'PASS' if c['pass'] else 'FAIL'}  {name.replace('_', ' ')}: {c['value']}")
+        status = c.get("status") or ("PASS" if c["pass"] else "FAIL")
+        print(f"  {status}  {name.replace('_', ' ')}: {c['value']}")
     left = out["criteria"]["answer_step_refusals_remaining"]["remaining"]
     print(f"  target set ({len(out['target_set'])}): {tag(out['target_set'])}")
     print(f"  still refused: {tag(left)}")
-    print(f"\nOVERALL: {'PASS' if out['passes'] else 'FAIL'}")
+    if out["passes"] is None:
+        print(f"\nOVERALL: {NA_SAME_PROMPT}. The answer prompt did not change, so the 2b "
+              "criteria do not apply; read the flips below.")
+    else:
+        print(f"\nOVERALL: {'PASS' if out['passes'] else 'FAIL'}")
 
     print("\nBY GROUP (base -> new, paired difference [95% CI]; * excludes 0)")
     for name, g in out["by_group"].items():
@@ -337,7 +360,7 @@ def main(argv: list[str] | None = None) -> int:
                   handle, indent=1)
         handle.write("\n")
     print(f"\nwritten: {os.path.relpath(path, PROJECT_ROOT)}")
-    return 0 if out["passes"] else 1
+    return 0 if out["passes"] in (True, None) else 1
 
 
 if __name__ == "__main__":
