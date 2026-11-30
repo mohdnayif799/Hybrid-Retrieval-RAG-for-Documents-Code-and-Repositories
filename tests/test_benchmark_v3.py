@@ -342,6 +342,34 @@ def test_scoring_refuses_unfrozen_set_without_flag(monkeypatch, tmp_path):
 
 # ── freshness of committed results ──────────────────────────────────────────
 
+def test_the_fingerprint_ignores_windows_line_endings(tmp_path, monkeypatch):
+    """A Windows checkout (CRLF) must fingerprint the same code as Linux (LF),
+    and an LF file's hash must stay the plain SHA-256 of its bytes, so every
+    fingerprint already recorded stays valid."""
+    import hashlib
+
+    from benchmark.v3 import evaluate as E
+
+    lf = b"def f():\n    return 1\n"
+    (tmp_path / "lf.py").write_bytes(lf)
+    (tmp_path / "crlf.py").write_bytes(lf.replace(b"\n", b"\r\n"))
+    assert E.sha256_path(str(tmp_path / "crlf.py")) == E.sha256_path(str(tmp_path / "lf.py"))
+    assert E.sha256_path(str(tmp_path / "lf.py")) == hashlib.sha256(lf).hexdigest()
+    (tmp_path / "lone.py").write_bytes(b"a\rb\n")              # a lone CR is content: kept
+    assert E.sha256_path(str(tmp_path / "lone.py")) != hashlib.sha256(b"a\nb\n").hexdigest()
+
+    # The whole fingerprint of a CRLF copy of the repository's files matches.
+    for rel in E.FINGERPRINT_FILES:
+        src = os.path.join(E.PROJECT_ROOT, rel)
+        dst = tmp_path / "repo" / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with open(src, "rb") as handle:
+            dst.write_bytes(handle.read().replace(b"\n", b"\r\n"))
+    crlf = E.fingerprint()
+    monkeypatch.setattr(E, "PROJECT_ROOT", str(tmp_path / "repo"))
+    assert E.fingerprint() == crlf
+
+
 def test_committed_v3_results_match_the_code():
     """
     Committed dev results must come from the committed retrieval code and
