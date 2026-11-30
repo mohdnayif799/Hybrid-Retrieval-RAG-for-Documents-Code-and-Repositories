@@ -1319,3 +1319,100 @@ about $0.0026 per judged question):
 
 Before each earlier run, the remaining budget minus $0.32 must cover that
 run's cap. Otherwise that run is cut, not Phase 6.
+
+## v4 Phase 5b: multi-part questions
+
+### Pre-registered before any Phase 5b code existed (2026-12-01)
+
+Dev only. Holdout is untouched until Phase 6. None of this changes after
+results are seen.
+
+**Baseline on dev** (15 multi-part questions, 14 of them code multi-hop):
+* all parts in the top 5 for 3/15;
+* Recall@20 54.4%;
+* multi_hop answers correct "yes" for 3/15.
+
+**Caveat, recorded before anything is measured.** The trigger rule below
+was written after reading the wording of these 15 dev questions (not the
+other 112, and not their retrieval results). The option is then chosen on
+the same 15. **Both the trigger and the choice are tuned on the same 15
+dev questions, so any dev gain is optimistic.** Phase 6's holdout, scored
+once, is the real test of Phase 5b.
+
+**The trigger: "this is a multi-part question".**
+* **The rule:** after lowercasing, the word right after an " and "
+  (optionally after a comma) starts a new clause. It must be one of:
+  `where what which how why when who whether is are was were does do did
+  can could should will would`.
+* **Or:** the question contains two or more question marks.
+* **What does not fire:** an "and" inside a noun phrase ("both my
+  environment and the call itself").
+* **Only a triggered question changes.** Every other question keeps
+  today's path (Phase 4's list context included).
+* **Expected:** it fires on about 11 of the 15. `con-01`, `con-05`,
+  `con-07` and `crs-07` are single-clause questions with implicit parts; no
+  wording rule catches them.
+
+**T1, the budget guard.**
+* The trigger may fire on **at most 15 of the other 112 dev questions**.
+* It is measured right after the rule is committed. If it fires on more,
+  stop and report before any laptop run.
+
+**The options, compared on retrieval first** (applied only where the
+trigger fires):
+
+| Option | What it does |
+|---|---|
+| **A1, rule-based split** | Split at the matched "and". Each part gets its own candidate pool, and the reranker scores the top 10 of each part against that part (20 pairs in all, as today). The context interleaves the parts' results, k = 5 (and a k = 8 variant) |
+| **A2, LLM split** | Flash-lite rewrites the question into self-contained sub-questions (resolving "that", "it"), then retrieves as in A1. Measured in a laptop retrieval-only step (about $0.003, cached) |
+| **B, wider pool** | 100 candidates per retriever, the reranker scores the top 40 (instead of 20), k = 8 |
+| **B-lite** | k = 8 from today's top 20 (no extra rerank pairs) |
+
+**Selection, on the 15 multi-part questions.**
+* **Measured:** how many have every part in the context; Recall@20 of the
+  candidates (for A, the union of the parts' pools); context tokens.
+* **R1:** the winner needs **at least 6/15** with every part in context
+  (+3 over today). If no option reaches that, there is no answer run, and
+  Phase 5b closes with its retrieval findings.
+* **R2:** no triggered question outside the 15 loses a gold part from its
+  context.
+* **Latency gate:** the added latency per triggered question must be
+  **1.0 s or less**, taken as **the larger of the laptop measurement and the
+  Cloud Run estimate**. The estimate:
+  * **Rerank:** 0.065 s per pair, the upper end of the measured 1.0-1.3 s
+    for 20 pairs on Cloud Run's 1 vCPU. The added rerank time is
+    (pairs − 20) × 0.065 s.
+  * **Other added work** (extra search passes, the split): the sandbox time
+    × (Cloud Run rerank time per pair ÷ sandbox rerank time per pair in the
+    same run).
+  * **A2's model call:** its laptop-measured time, counted as is.
+* **The rerank budget:** for any option that adds rerank pairs, the
+  expected rerank time is reported against production's 3 s budget. If it
+  is **within 0.5 s of the budget (2.5 s or more), the option fails on
+  latency, even if R1 passes.** Open item 12 already shows first-question
+  timeouts at 20 pairs. B at 40 pairs is expected at 40 × 0.065 = 2.6 s, so
+  by this rule it fails unless its measured per-pair cost is lower.
+* **Ties:** fewer context tokens, then no LLM call, then less added latency.
+
+**The answer run** (laptop, the winner only, cap **$0.15** for all of Phase
+5b's calls, the retrieval-only step included). A `--tag` dev run; only
+triggered questions should make new calls. Estimate about $0.07.
+* **M1:** on the triggered multi-part questions, the mean correct score
+  (yes 1, partial 0.5, no 0) is not lower than in `dev_phase4`, and more
+  questions go up than down.
+* **M2:** multi_hop correct "yes" is at least 3/15.
+* **M3:** grounded stays at 97% or above, and at most 1 answer goes from
+  grounded to ungrounded.
+* **M4:** on triggered questions outside the 15, correct drops for at most
+  1 question.
+* **Guard:** new answer calls only for triggered questions.
+* **Latency, from the fixed harness** (`pipeline_seconds`, the rate-limit
+  wait excluded): the gate above holds, using the larger of the laptop
+  number and the Cloud Run estimate.
+
+**Budget check before the laptop runs.** About $0.76 is left, minus the
+$0.32 held back for Phase 6, which leaves $0.44: that covers the $0.15
+cap.
+
+**Decision.** Ship only if T1, R1, R2, the latency gate and M1-M4 all pass.
+If any fails, do not merge; report and stop.
