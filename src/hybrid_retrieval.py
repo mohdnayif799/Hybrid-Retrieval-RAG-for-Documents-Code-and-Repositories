@@ -57,8 +57,8 @@ Design constraints inherited from the existing app
 from __future__ import annotations
 
 import functools
-import os
 import hashlib
+import os
 import re
 import sys
 import threading
@@ -93,6 +93,18 @@ LIST_K          = 5      # chosen on dev: k=5 + neighbours (L1)
 LIST_NEIGHBOURS = True
 LIST_INTENTS    = frozenset(("list", "summary"))
 _LIST_ENV_SWITCH = "RAG_LIST_CONTEXT"
+# Multi-part questions (v4 Phase 5b, docs/DECISIONS.md): only questions the
+# pre-registered trigger (src/query_understanding.is_multi_part) fires on.
+# "off" | "split" (a pool and rerank per part, interleaved) | "wide" (a wider
+# pool, 40 rerank pairs, k=8) | "wide_lite" (k=8 from today's top 20).
+# Chosen on dev by the pre-registered rule; RAG_MULTI_PART=off disables it.
+MULTI_PART_MODE  = "off"
+MULTI_PART_K     = 5
+WIDE_POOL_K      = 100
+WIDE_RERANK_K    = 40
+WIDE_K           = 8
+MULTI_PART_MODES = ("off", "split", "wide", "wide_lite")
+_MULTI_PART_ENV_SWITCH = "RAG_MULTI_PART"
 # RERANK_TOP_K (20) and RERANK_BUDGET_S (3 s) live in src/reranker.py.
 
 # Legacy constants of the pre-v3 pipeline (MMR + RRF). Not used by the default
@@ -489,6 +501,11 @@ class HybridRetriever(BaseRetriever):
     # Larger context for list and summary questions (v4 Phase 4).
     list_k: int = LIST_K
     list_neighbours: bool = LIST_NEIGHBOURS
+    # Multi-part questions (v4 Phase 5b). ``decomposer``, when set, turns a
+    # question into its parts (an LLM split); otherwise split_parts is used.
+    multi_part_mode: str = MULTI_PART_MODE
+    multi_part_k: int = MULTI_PART_K
+    decomposer: Any = None
     log_stream: Any = None
 
     # ── query understanding ──────────────────────────────────────────────────
@@ -533,8 +550,9 @@ class HybridRetriever(BaseRetriever):
 
     # ── stage 1: candidate pool ──────────────────────────────────────────────
 
-    def _dense(self, query: str) -> list[tuple[Document, float]]:
-        k = self.pool_k if self.corpus_size is None else min(self.pool_k, self.corpus_size)
+    def _dense(self, query: str, pool_k: int | None = None) -> list[tuple[Document, float]]:
+        pool_k = pool_k or self.pool_k
+        k = pool_k if self.corpus_size is None else min(pool_k, self.corpus_size)
         if k <= 0:
             return []
         if self.vector_store is not None:
@@ -549,52 +567,110 @@ class HybridRetriever(BaseRetriever):
             return [(doc, float(n - i)) for i, doc in enumerate(docs)]
         return []
 
-    def _sparse(self, query: str) -> list[tuple[Document, float]]:
+    def _sparse(self, query: str, pool_k: int | None = None) -> list[tuple[Document, float]]:
         if self.bm25_index is None or not getattr(self.bm25_index, "ready", False):
             return []
-        return self.bm25_index.search(query, self.pool_k)
+        return self.bm25_index.search(query, pool_k or self.pool_k)
 
     def candidate_pool(self, query: str) -> list[Document]:
         """The fused pool, best first, before reranking (up to 2 x pool_k chunks)."""
         return self._pool(self.correct_query(query)[0])
 
-    def _pool(self, query: str) -> list[Document]:
-        return minmax_fusion(self._dense(query), self._sparse(query), self.fusion_alpha)
+    def _pool(self, query: str, pool_k: int | None = None) -> list[Document]:
+        return minmax_fusion(self._dense(query, pool_k), self._sparse(query, pool_k),
+                             self.fusion_alpha)
+
+    # ── multi-part questions (v4 Phase 5b) ───────────────────────────────────
+
+    def multi_part_active(self, question: str) -> bool:
+        from src.query_understanding import is_multi_part
+
+        return self.multi_part_mode in MULTI_PART_MODES[1:] and is_multi_part(question)
+
+    def question_parts(self, question: str) -> list[str]:
+        """The parts retrieval uses: the decomposer's, or the rule-based split,
+        each typo-corrected like a whole query."""
+        from src.query_understanding import split_parts
+
+        parts = list(self.decomposer(question)) if self.decomposer is not None else []
+        parts = [p for p in parts if p and p.strip()] or split_parts(question)
+        return [self.correct_query(p)[0] for p in parts]
+
+    def split_pools(self, question: str) -> list[list[Document]]:
+        """Each part's fused pool (for the eval's candidate recall)."""
+        return [self._pool(part) for part in self.question_parts(question)]
 
     # ── stage 2: rerank ──────────────────────────────────────────────────────
+
+    def _rerank(self, query: str, candidates: list[Document], k: int,
+                budget_s: float) -> tuple[list[Document], str, int | None, float | None]:
+        """(top k, fallback, rerank ms, top-1 score). Falls back to the given order."""
+        results = candidates[: k]
+        if not candidates:
+            return results, "empty_pool", None, None
+        if self.reranker is None:
+            return results, "no_reranker", None, None
+        started = time.monotonic()
+        fallback, top1 = "none", None
+        try:
+            scores = self.reranker.score(query, [d.page_content for d in candidates],
+                                         budget_s=budget_s)
+            order = sorted(range(len(candidates)), key=lambda i: (-scores[i], i))
+            results = [
+                Document(page_content=candidates[i].page_content,
+                         metadata={**candidates[i].metadata,
+                                   "rerank_score": round(scores[i], 4)})
+                for i in order[: k]
+            ]
+            top1 = scores[order[0]]
+        except RerankFailed as exc:
+            fallback = exc.reason                 # "timeout" | "error": keep fused order
+        return results, fallback, round(1000 * (time.monotonic() - started)), top1
 
     def _get_relevant_documents(self, query: str, *, run_manager: Any = None) -> list[Document]:
         from src.query_understanding import detect_intent
 
+        original = query
         intent = detect_intent(query)
         query, typo_fixes = self.correct_query(query)
-        pool = self._pool(query)
         is_list = intent in LIST_INTENTS
         k = max(self.final_k, self.list_k) if is_list else self.final_k
-        candidates = pool[: self.rerank_k]
-        results = pool[: k]
-        fallback, rerank_ms, top1 = "none", None, None
+        mode = self.multi_part_mode if self.multi_part_active(original) else "off"
 
-        if not candidates:
-            fallback = "empty_pool"
-        elif self.reranker is None:
-            fallback = "no_reranker"
+        if mode == "split":
+            # Each part gets its own pool and its own share of the rerank
+            # pairs and budget; the parts' results are interleaved.
+            parts = self.question_parts(original)
+            per_part = max(1, self.rerank_k // len(parts))
+            ranked, fallbacks, ms_total, reranked, pool_size = [], [], None, 0, 0
+            for part in parts:
+                part_pool = self._pool(part)
+                pool_size += len(part_pool)
+                cands = part_pool[: per_part]
+                res, fb, ms, _ = self._rerank(part, cands, per_part,
+                                              self.rerank_budget_s / len(parts))
+                ranked.append(res)
+                fallbacks.append(fb)
+                if ms is not None:
+                    ms_total = (ms_total or 0) + ms
+                    reranked += len(cands)
+            results = _interleave(ranked, max(k, self.multi_part_k))
+            fallback = next((f for f in fallbacks if f != "none"), "none")
+            rerank_ms, top1, pool = ms_total, None, None
         else:
-            started = time.monotonic()
-            try:
-                scores = self.reranker.score(query, [d.page_content for d in candidates],
-                                             budget_s=self.rerank_budget_s)
-                order = sorted(range(len(candidates)), key=lambda i: (-scores[i], i))
-                results = [
-                    Document(page_content=candidates[i].page_content,
-                             metadata={**candidates[i].metadata,
-                                       "rerank_score": round(scores[i], 4)})
-                    for i in order[: k]
-                ]
-                top1 = scores[order[0]]
-            except RerankFailed as exc:
-                fallback = exc.reason                 # "timeout" | "error": keep fused order
-            rerank_ms = round(1000 * (time.monotonic() - started))
+            pool_k, rerank_k = None, self.rerank_k
+            if mode == "wide":
+                pool_k, rerank_k, k = WIDE_POOL_K, WIDE_RERANK_K, max(k, WIDE_K)
+            elif mode == "wide_lite":
+                k = max(k, WIDE_K)
+            pool = self._pool(query, pool_k)
+            candidates = pool[: rerank_k]
+            results, fallback, rerank_ms, top1 = self._rerank(query, candidates, k,
+                                                              self.rerank_budget_s)
+            if fallback in ("empty_pool", "no_reranker"):
+                results = pool[: k]
+            pool_size = len(pool)
+            reranked = len(candidates) if rerank_ms is not None else 0
 
         if self.surface_readme:
             results = self._surface_readme_if_missing(results, query)
@@ -605,7 +681,7 @@ class HybridRetriever(BaseRetriever):
 
                 results = expand_with_neighbours(results, index)
 
-        log_retrieval(pool_size=len(pool), reranked=len(candidates) if rerank_ms is not None else 0,
+        log_retrieval(pool_size=pool_size, reranked=reranked,
                       rerank_ms=rerank_ms, top1_score=top1, fallback=fallback,
                       bm25=self.bm25_index is not None and getattr(self.bm25_index, "ready", False),
                       stream=self.log_stream, typo_fixes=typo_fixes, intent=intent)
@@ -760,8 +836,23 @@ def build_hybrid_retriever(chroma_dir: str) -> HybridRetriever:
     list_context = {}
     if os.environ.get(_LIST_ENV_SWITCH, "on").strip().lower() in {"off", "0", "false", "no"}:
         list_context = {"list_k": FINAL_K, "list_neighbours": False}
+    if os.environ.get(_MULTI_PART_ENV_SWITCH, "on").strip().lower() in {"off", "0", "false", "no"}:
+        list_context["multi_part_mode"] = "off"
     return HybridRetriever(vector_store=store, bm25_index=bm25_index,
                            reranker=get_reranker(), corpus_size=chunk_count, **list_context)
+
+
+def _interleave(ranked: list[list[Document]], k: int) -> list[Document]:
+    """Round-robin over the parts' ranked lists, without repeating a chunk."""
+    out, seen = [], set()
+    for i in range(max((len(r) for r in ranked), default=0)):
+        for r in ranked:
+            if i < len(r) and chunk_key(r[i]) not in seen:
+                seen.add(chunk_key(r[i]))
+                out.append(r[i])
+                if len(out) >= k:
+                    return out
+    return out
 
 
 # ── Logging ───────────────────────────────────────────────────────────────────

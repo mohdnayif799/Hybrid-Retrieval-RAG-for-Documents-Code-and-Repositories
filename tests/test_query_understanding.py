@@ -208,3 +208,29 @@ def test_correction_is_fast_on_a_thousand_chunk_store():
         times.append(1000 * (time.perf_counter() - t))
     p95 = statistics.quantiles(times, n=20)[18]
     assert p95 < 20.0, f"p95 {p95:.2f} ms"
+
+
+# ── multi-part trigger (v4 Phase 5b, pre-registered) ─────────────────────────
+
+from src.query_understanding import is_multi_part, split_parts  # noqa: E402
+
+
+@pytest.mark.parametrize("question, expected", [
+    ("Which exception is raised, and where is that ceiling actually set?", True),
+    ("How does digest login react to a 401, and how does it hook into the response?", True),
+    ("When a redirect turns my request into a GET, which codes cause that, and is the body kept?", True),
+    ("What is X? Where is it set?", True),                          # two question marks
+    ("If proxies come from both my environment and the call itself, which one wins?", False),
+    ("List the headers and cookies a session sends", False),        # noun-phrase "and"
+    ("What is the default timeout?", False),
+    ("Explain sessions and adapters", False),
+])
+def test_the_multi_part_trigger(question, expected):
+    assert is_multi_part(question) is expected
+
+
+def test_split_parts_at_the_clause_and():
+    assert split_parts("Which exception is raised, and where is that ceiling set?") == [
+        "Which exception is raised", "where is that ceiling set?"]
+    assert split_parts("What is X? Where is it set?") == ["What is X?", "Where is it set?"]
+    assert split_parts("What is the default timeout?") == ["What is the default timeout?"]

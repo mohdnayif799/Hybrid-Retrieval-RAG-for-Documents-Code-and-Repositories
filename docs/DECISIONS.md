@@ -1255,3 +1255,243 @@ to 7 items and 47 words; the judge still says correct).
 * **Tests:** a fake clock shows a 3.5 s pacing wait recorded on the reply and
   excluded from its call time; retry back-off counts as waiting; latency
   excludes the recorded wait.
+
+## v4 Phase 5: answer length by intent: the prompt rewrite is DROPPED (2026-12-01)
+
+Checked from the committed results (`dev_phase4.json`, current production),
+with no model calls, because the judge's `length_fit` is unreliable
+(kappa −0.07) and already says "right" for 99 of 102 answers.
+
+**The rule, stated before counting.** Answered questions only (25 of 127
+were refusals); intent from the production rules.
+* **Too long:** fact over 120 words (the roadmap's target was 1-3
+  sentences, about 75 words); explain over 250; list or summary over 400.
+* **Too short:** explain, list or summary under 15 words.
+* **List completeness:** fewer answer items than the gold list's marked items.
+
+**What it found.**
+
+| Words per answer | n | Median | p90 | Max |
+|---|---|---|---|---|
+| All answered | 102 | 48 | | |
+| fact | 80 | 45.5 | 122 | 265 |
+| list | 10 | 80.5 | 215 | 262 |
+| explain | 12 | 68 | 91 | 179 |
+
+**The 7 flagged answers** (by the claude-ai intent labels):
+
+| id | Intent | Words | Flag | Judge: correct |
+|---|---|---|---|---|
+| `eid-08` | fact | 122 | too long | yes |
+| `dex-01` | fact | 146 | too long | yes |
+| `dex-03` | fact | 134 | too long | partial |
+| `ddi-08` | fact | 208 | too long | partial |
+| `msp-07` | fact | 141 | too long | yes |
+| `msp-12` | fact | 180 | too long | partial |
+| `dpp-05` | explain | 10 | too short | yes |
+
+* **The rules also flagged `ddi-03` (230 words), `ddi-05` (265) and
+  `ddi-07` (126) as long "fact" answers.** They are list and explain
+  questions that the intent rules tag fact, so they are not length problems.
+  * This is also why the rewrite is risky: the rules miss 12 of the 23 list
+    questions, so a "fact: 1-3 sentences" line would cut those lists short.
+* **List completeness: no list answer is short by count.** `lst-01` 7/7,
+  `lst-02` 6/6, `lst-04` 11/11. `lst-05`, `lst-07` and `lst-08` give 8, 14
+  and 11 items against 4, 0 and 3 marked gold lines; their gold lists are
+  partly unmarked, so the marked count is a lower bound.
+
+**Decision.**
+* **No answer-prompt change in Phase 5.** About 6% of answers are long fact
+  answers, half of them already fully correct.
+* **A prompt rewrite would cost a full dev re-run** (about $0.32), more than
+  the remaining budget allows beside Phase 5b and Phase 6.
+* **It would also risk truncating lists** the rules tag as fact.
+* **Instead, Phase 6 reports length and completeness deterministically,**
+  with this same rule, for the final configuration on dev and holdout.
+* **`lst-01` stays on the watch list:** 7 items against the gold's 7 steps.
+
+**Budget order** (about $0.76 left of the $2.00 cap; measured unit cost
+about $0.0026 per judged question):
+1. Phase 5b (multi-part), cap **$0.15**.
+2. The small-document re-test, cap **$0.08**.
+3. Phase 6, last, with **$0.32 held back** (54 holdout questions × 2 arms,
+   answers and judgements, plus 10% for judge retries).
+
+Before each earlier run, the remaining budget minus $0.32 must cover that
+run's cap. Otherwise that run is cut, not Phase 6.
+
+## v4 Phase 5b: multi-part questions
+
+### Pre-registered before any Phase 5b code existed (2026-12-01)
+
+Dev only. Holdout is untouched until Phase 6. None of this changes after
+results are seen.
+
+**Baseline on dev** (15 multi-part questions, 14 of them code multi-hop):
+* all parts in the top 5 for 3/15;
+* Recall@20 54.4%;
+* multi_hop answers correct "yes" for 3/15.
+
+**Caveat, recorded before anything is measured.** The trigger rule below
+was written after reading the wording of these 15 dev questions (not the
+other 112, and not their retrieval results). The option is then chosen on
+the same 15. **Both the trigger and the choice are tuned on the same 15
+dev questions, so any dev gain is optimistic.** Phase 6's holdout, scored
+once, is the real test of Phase 5b.
+
+**The trigger: "this is a multi-part question".**
+* **The rule:** after lowercasing, the word right after an " and "
+  (optionally after a comma) starts a new clause. It must be one of:
+  `where what which how why when who whether is are was were does do did
+  can could should will would`.
+* **Or:** the question contains two or more question marks.
+* **What does not fire:** an "and" inside a noun phrase ("both my
+  environment and the call itself").
+* **Only a triggered question changes.** Every other question keeps
+  today's path (Phase 4's list context included).
+* **Expected:** it fires on about 11 of the 15. `con-01`, `con-05`,
+  `con-07` and `crs-07` are single-clause questions with implicit parts; no
+  wording rule catches them.
+
+**T1, the budget guard.**
+* The trigger may fire on **at most 15 of the other 112 dev questions**.
+* It is measured right after the rule is committed. If it fires on more,
+  stop and report before any laptop run.
+
+**The options, compared on retrieval first** (applied only where the
+trigger fires):
+
+| Option | What it does |
+|---|---|
+| **A1, rule-based split** | Split at the matched "and". Each part gets its own candidate pool, and the reranker scores the top 10 of each part against that part (20 pairs in all, as today). The context interleaves the parts' results, k = 5 (and a k = 8 variant) |
+| **A2, LLM split** | Flash-lite rewrites the question into self-contained sub-questions (resolving "that", "it"), then retrieves as in A1. Measured in a laptop retrieval-only step (about $0.003, cached) |
+| **B, wider pool** | 100 candidates per retriever, the reranker scores the top 40 (instead of 20), k = 8 |
+| **B-lite** | k = 8 from today's top 20 (no extra rerank pairs) |
+
+**Selection, on the 15 multi-part questions.**
+* **Measured:** how many have every part in the context; Recall@20 of the
+  candidates (for A, the union of the parts' pools); context tokens.
+* **R1:** the winner needs **at least 6/15** with every part in context
+  (+3 over today). If no option reaches that, there is no answer run, and
+  Phase 5b closes with its retrieval findings.
+* **R2:** no triggered question outside the 15 loses a gold part from its
+  context.
+* **Latency gate:** the added latency per triggered question must be
+  **1.0 s or less**, taken as **the larger of the laptop measurement and the
+  Cloud Run estimate**. The estimate:
+  * **Rerank:** 0.065 s per pair, the upper end of the measured 1.0-1.3 s
+    for 20 pairs on Cloud Run's 1 vCPU. The added rerank time is
+    (pairs − 20) × 0.065 s.
+  * **Other added work** (extra search passes, the split): the sandbox time
+    × (Cloud Run rerank time per pair ÷ sandbox rerank time per pair in the
+    same run).
+  * **A2's model call:** its laptop-measured time, counted as is.
+* **The rerank budget:** for any option that adds rerank pairs, the
+  expected rerank time is reported against production's 3 s budget. If it
+  is **within 0.5 s of the budget (2.5 s or more), the option fails on
+  latency, even if R1 passes.** Open item 12 already shows first-question
+  timeouts at 20 pairs. B at 40 pairs is expected at 40 × 0.065 = 2.6 s, so
+  by this rule it fails unless its measured per-pair cost is lower.
+* **Ties:** fewer context tokens, then no LLM call, then less added latency.
+
+**The answer run** (laptop, the winner only, cap **$0.15** for all of Phase
+5b's calls, the retrieval-only step included). A `--tag` dev run; only
+triggered questions should make new calls. Estimate about $0.07.
+* **M1:** on the triggered multi-part questions, the mean correct score
+  (yes 1, partial 0.5, no 0) is not lower than in `dev_phase4`, and more
+  questions go up than down.
+* **M2:** multi_hop correct "yes" is at least 3/15.
+* **M3:** grounded stays at 97% or above, and at most 1 answer goes from
+  grounded to ungrounded.
+* **M4:** on triggered questions outside the 15, correct drops for at most
+  1 question.
+* **Guard:** new answer calls only for triggered questions.
+* **Latency, from the fixed harness** (`pipeline_seconds`, the rate-limit
+  wait excluded): the gate above holds, using the larger of the laptop
+  number and the Cloud Run estimate.
+
+**Budget check before the laptop runs.** About $0.76 is left, minus the
+$0.32 held back for Phase 6, which leaves $0.44: that covers the $0.15
+cap.
+
+**Decision.** Ship only if T1, R1, R2, the latency gate and M1-M4 all pass.
+If any fails, do not merge; report and stop.
+
+**T1, measured right after the rule was committed: PASS.**
+* **On the other 112 dev questions,** the trigger fires on **5** (limit 15):
+  `dco-02`, `dfa-11`, `lst-05`, `lst-08`, `mh-09` (2 list_all, 1
+  paraphrase, 1 keyword, 1 multi_hop).
+* **On the 15 multi-part questions,** it fires on the expected 11 and
+  misses `con-01`, `con-05`, `con-07` and `crs-07`.
+* **16 dev questions are triggered,** each split into 2 parts.
+
+**Sandbox comparison on dev** (`benchmark/v3/multipart_compare.py` →
+`results_phase5b_compare.json`; A2 still to come from the laptop):
+
+| Option | All parts in context (of 15) | Candidate recall | Median context tokens | Added latency: measured / Cloud Run estimate | Expected rerank on Cloud Run | R1 | R2 | Latency |
+|---|---|---|---|---|---|---|---|---|
+| Today | 3 | 0.544 | 858 | | 1.30 s | | | |
+| A1 (rule split, k=5) | 2 | 0.444 | 812 | −0.03 s / +0.05 s | 1.30 s | fail | pass | pass |
+| A1-k8 | 2 | 0.444 | 1,150 | −0.04 s / +0.05 s | 1.30 s | fail | pass | pass |
+| B (wide pool, 40 pairs, k=8) | 4 | 0.644 | 1,268 | +0.35 s / **+1.31 s** | **2.60 s** | fail | pass | **fail** |
+| B-lite (k=8 of 20) | 3 | 0.544 | 1,191 | +0.01 s / 0 s | 1.30 s | fail | pass | pass |
+
+* **The sandbox reranks at 20.9 ms per pair.** The Cloud Run estimate uses
+  65 ms per pair, the pre-registered figure.
+* **No untriggered question changed under any option.** The 5 other
+  triggered questions kept every gold part.
+* **A1 hurts more than it helps:** `mh-06` 2/2 → 0/2, `crs-01` 1/3 → 0/3,
+  `crs-05` 1/2 → 0/2. A clause split loses its subject ("where is that
+  ceiling set" no longer says what "that" is), so the second part's pool
+  is weaker.
+* **B raises candidate recall** (`mh-04` and `mh-05` get every part into
+  the reranker's input). But the reranker, scoring against the whole
+  question, still favours one part: only `mh-02` gains.
+* **B fails the latency gate as pre-registered:** 40 pairs × 65 ms = 2.6 s,
+  within 0.5 s of the 3 s budget.
+* **A2 (LLM split) is pre-registered and still to be measured.** It
+  addresses exactly A1's dangling "that" and "it". If it does not reach
+  6/15, Phase 5b closes with no answer run.
+* **Tooling note.** Benchmark runs must not share the CPU. A dry run of the
+  laptop step, run at the same time as a dev regeneration here, pushed 109
+  of 127 dev questions past the 3 s rerank budget and distorted both runs.
+  Both were discarded and re-run alone. The committed sandbox comparison
+  above was run alone, with no fallbacks.
+
+**Laptop comparison with A2, and the decision (2026-12-01).**
+`benchmark/v3/results_phase5b_compare_laptop.json`; flash-lite split,
+$0.0004.
+
+| Option | All parts in context (of 15) | Candidate recall | Added latency: measured / Cloud Run | Expected rerank on Cloud Run | Eligible |
+|---|---|---|---|---|---|
+| Today | 3 | 0.544 | | 1.30 s | |
+| A1 / A1-k8 | 2 / 2 | 0.444 | +0.02 s / +0.05 s | 1.30 s | no (R1) |
+| **A2 / A2-k8 (LLM split)** | **2 / 3** | **0.444** | +0.92 s / +0.93 s | 1.30 s | no (R1) |
+| B | 4 | 0.644 | +0.48 s / +1.32 s | 2.60 s | no (R1, latency) |
+| B-lite | 3 | 0.544 | +0.08 s / 0 s | 1.30 s | no (R1) |
+
+* **SELECTION: no winner.** No option reaches 6/15.
+* **Phase 5b closes as pre-registered:** no answer run, no production
+  change.
+  * Every 5b mode stays in the code, off by default
+    (`MULTI_PART_MODE = "off"`).
+  * The trigger and options remain for a future attempt.
+* **Why splitting does not help.** Each part gets half of today's rerank
+  pairs, so each part's candidate pool shrinks (recall 0.544 → 0.444).
+  Resolving the dangling "that" and "it" (A2) did not make up for it.
+  * A2 also costs about +0.9 s (one Gemini call) for 0 net gain at k=5.
+* **What helps is more candidates.** B is the only option that gains: 4/15,
+  and recall 0.644, the only one above today. It fails on latency: 40
+  pairs, about 2.6 s on Cloud Run, too close to the 3 s budget.
+* **Future note only (not planned):** B could become viable with a faster
+  reranker (a smaller or distilled cross-encoder, or ONNX/int8 inference)
+  or more CPU on Cloud Run (2 vCPU roughly halves the rerank time). Either
+  would need its own pre-registered dev run, and a holdout check after
+  Phase 6.
+* **Spend:** Phase 5b's only model calls were the A2 split: $0.0004 of its
+  $0.15 cap.
+* **Harness fix from this run:** the laptop's first attempt crashed on a
+  dropped connection (httpx `RemoteProtocolError`, "Server disconnected",
+  no HTTP code), which `llm.py` did not retry. Connection drops and
+  timeouts are now retried with the same back-off as HTTP 429/5xx (tests
+  added).

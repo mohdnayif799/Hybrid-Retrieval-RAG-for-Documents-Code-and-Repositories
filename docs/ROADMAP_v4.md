@@ -673,6 +673,13 @@ dev, list_all coverage is 69.0% @5 and 90.5% @20, and multi-part all-parts@5 is
 
 ## Phase 5: Answer length by intent
 
+**Status (2026-12-01): the prompt rewrite is DROPPED.** A deterministic check
+of the committed answers found no systemic length problem: median 48 words; 6
+long fact answers and 1 short explain answer; no list short by count. The
+rewrite would cost a full dev re-run (about $0.32) and could truncate lists the
+intent rules tag as fact. Instead, Phase 6 reports length and completeness with
+the same rule. Details: docs/DECISIONS.md, v4 Phase 5.
+
 > **Note (2026-11-28):** the judge's `length_fit` agreed with the cross-model
 > check no better than chance (kappa −0.07). Phase 5 must not decide on it.
 > It needs its own length check, for example word-count targets per intent
@@ -727,6 +734,14 @@ Phase 2 baseline. Proposed acceptance (please confirm):
 
 ## Phase 5b: Multi-part questions (added 2026-11-30, before Phase 6)
 
+**Status (2026-12-01): CLOSED, nothing shipped.** The pre-registered trigger
+passed T1, firing on 5 of the other 112 dev questions. No retrieval option
+reached 6/15 with all parts in context: rule split 2/15, LLM split 2-3/15,
+wide pool 4/15 (but 2.6 s of rerank on Cloud Run, failing the latency gate).
+So there was no answer run. The modes stay in the code, off by default. Future
+note: a faster reranker or more CPU could make the wide pool viable. Details in
+docs/DECISIONS.md.
+
 **Why.** Multi-part retrieval is the largest measured gap, and Phases 3-5 do
 not touch it. It has to be addressed before holdout's final look in Phase 6.
 
@@ -754,6 +769,16 @@ questions. Not planned in detail yet.
   stays reproducible.
 * **Report:** dev vs holdout, each against the baseline, with paired bootstrap
   CIs, per question type.
+* **Length and completeness, deterministically** (added 2026-12-01, in place
+  of Phase 5's prompt rewrite):
+  * words per intent and question type, for both arms;
+  * the rule fixed in docs/DECISIONS.md (v4 Phase 5): fact over 120 words,
+    explain over 250, list or summary over 400, explain, list or summary
+    under 15;
+  * list items against the gold list's marked items;
+  * the judge's `length_fit` is not used.
+* **Budget:** $0.32 held back for this run, which comes last (after Phase 5b,
+  cap $0.15, and the small-document re-test, cap $0.08).
 * **Docs:** update `README.md`, the `benchmark/v3/README.md` open items, and
   `DECISIONS.md` (including the holdout-look count). Then stop.
 

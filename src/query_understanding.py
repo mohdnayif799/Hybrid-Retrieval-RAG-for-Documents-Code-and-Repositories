@@ -293,3 +293,34 @@ def detect_intent(question: str) -> str:
         if any(p.search(question) for p in patterns):
             return name
     return "fact"
+
+
+# ── multi-part questions (v4 Phase 5b) ───────────────────────────────────────
+# Pre-registered in docs/DECISIONS.md (v4 Phase 5b) before this code existed:
+# the word right after an " and " (optionally after a comma) starts a new
+# clause, or the question has two or more question marks. An "and" inside a
+# noun phrase ("both my environment and the call itself") does not fire.
+
+CLAUSE_STARTERS = ("where", "what", "which", "how", "why", "when", "who", "whether",
+                   "is", "are", "was", "were", "does", "do", "did", "can", "could",
+                   "should", "will", "would")
+_SECOND_CLAUSE = re.compile(r",?\s+and\s+(?=(?:" + "|".join(CLAUSE_STARTERS) + r")\b)",
+                            re.IGNORECASE)
+
+
+def is_multi_part(question: str) -> bool:
+    """True if the question asks two things (see the rule above)."""
+    return question.count("?") >= 2 or bool(_SECOND_CLAUSE.search(question.lower()))
+
+
+def split_parts(question: str) -> list[str]:
+    """
+    The parts of a multi-part question, split at each clause-starting "and"
+    (and after a "?" that is followed by more text). A question that is not
+    multi-part comes back whole, as a one-item list.
+    """
+    pieces = [p for p in re.split(r"(?<=\?)\s+(?=\S)", question.strip()) if p]
+    parts: list[str] = []
+    for piece in pieces:
+        parts.extend(p.strip(" ,") for p in _SECOND_CLAUSE.split(piece) if p.strip(" ,"))
+    return parts or [question]

@@ -200,6 +200,28 @@ def _error_code(exc: BaseException) -> int | None:
     return code if isinstance(code, int) else None
 
 
+# Transport failures with no HTTP status (the server dropped the connection,
+# a connect or read timed out). Matched by class name, through the class
+# hierarchy and the exception's causes, so httpx need not be imported here.
+CONNECTION_ERRORS = frozenset({
+    "RemoteProtocolError", "ConnectError", "ConnectTimeout", "ReadError", "ReadTimeout",
+    "WriteError", "WriteTimeout", "PoolTimeout", "NetworkError", "TimeoutException",
+    "ServerDisconnectedError", "ConnectionError", "ConnectionResetError",
+    "ConnectionAbortedError", "TimeoutError",
+})
+
+
+def is_connection_drop(exc: BaseException) -> bool:
+    """True for a dropped or timed-out connection: worth retrying with back-off."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if any(cls.__name__ in CONNECTION_ERRORS for cls in type(exc).__mro__):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
 class CachedLLM:
     """
     The one way the eval calls a model: cache, throttle, retry, cost, cap.
@@ -291,8 +313,10 @@ class CachedLLM:
                     config = {k: v for k, v in config.items() if k != "thinking_level"}
                     self.dropped_thinking.add(model)
                     continue
-                if code in RETRYABLE_CODES and attempt < self.retries:
-                    print(f"[gen-eval] {model}: HTTP {code}, retrying in {delay:.0f}s "
+                retryable = code in RETRYABLE_CODES or (code is None and is_connection_drop(exc))
+                if retryable and attempt < self.retries:
+                    reason = f"HTTP {code}" if code is not None else type(exc).__name__
+                    print(f"[gen-eval] {model}: {reason}, retrying in {delay:.0f}s "
                           f"({attempt + 1}/{self.retries})", file=sys.stderr, flush=True)
                     self.sleep(delay)
                     waited += delay
