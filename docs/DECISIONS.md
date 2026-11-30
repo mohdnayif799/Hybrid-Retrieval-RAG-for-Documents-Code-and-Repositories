@@ -1457,3 +1457,41 @@ If any fails, do not merge; report and stop.
   of 127 dev questions past the 3 s rerank budget and distorted both runs.
   Both were discarded and re-run alone. The committed sandbox comparison
   above was run alone, with no fallbacks.
+
+**Laptop comparison with A2, and the decision (2026-12-01).**
+`benchmark/v3/results_phase5b_compare_laptop.json`; flash-lite split,
+$0.0004.
+
+| Option | All parts in context (of 15) | Candidate recall | Added latency: measured / Cloud Run | Expected rerank on Cloud Run | Eligible |
+|---|---|---|---|---|---|
+| Today | 3 | 0.544 | | 1.30 s | |
+| A1 / A1-k8 | 2 / 2 | 0.444 | +0.02 s / +0.05 s | 1.30 s | no (R1) |
+| **A2 / A2-k8 (LLM split)** | **2 / 3** | **0.444** | +0.92 s / +0.93 s | 1.30 s | no (R1) |
+| B | 4 | 0.644 | +0.48 s / +1.32 s | 2.60 s | no (R1, latency) |
+| B-lite | 3 | 0.544 | +0.08 s / 0 s | 1.30 s | no (R1) |
+
+* **SELECTION: no winner.** No option reaches 6/15.
+* **Phase 5b closes as pre-registered:** no answer run, no production
+  change.
+  * Every 5b mode stays in the code, off by default
+    (`MULTI_PART_MODE = "off"`).
+  * The trigger and options remain for a future attempt.
+* **Why splitting does not help.** Each part gets half of today's rerank
+  pairs, so each part's candidate pool shrinks (recall 0.544 → 0.444).
+  Resolving the dangling "that" and "it" (A2) did not make up for it.
+  * A2 also costs about +0.9 s (one Gemini call) for 0 net gain at k=5.
+* **What helps is more candidates.** B is the only option that gains: 4/15,
+  and recall 0.644, the only one above today. It fails on latency: 40
+  pairs, about 2.6 s on Cloud Run, too close to the 3 s budget.
+* **Future note only (not planned):** B could become viable with a faster
+  reranker (a smaller or distilled cross-encoder, or ONNX/int8 inference)
+  or more CPU on Cloud Run (2 vCPU roughly halves the rerank time). Either
+  would need its own pre-registered dev run, and a holdout check after
+  Phase 6.
+* **Spend:** Phase 5b's only model calls were the A2 split: $0.0004 of its
+  $0.15 cap.
+* **Harness fix from this run:** the laptop's first attempt crashed on a
+  dropped connection (httpx `RemoteProtocolError`, "Server disconnected",
+  no HTTP code), which `llm.py` did not retry. Connection drops and
+  timeouts are now retried with the same back-off as HTTP 429/5xx (tests
+  added).

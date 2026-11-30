@@ -734,6 +734,14 @@ Phase 2 baseline. Proposed acceptance (please confirm):
 
 ## Phase 5b: Multi-part questions (added 2026-11-30, before Phase 6)
 
+**Status (2026-12-01): CLOSED, nothing shipped.** The pre-registered trigger
+passed T1, firing on 5 of the other 112 dev questions. No retrieval option
+reached 6/15 with all parts in context: rule split 2/15, LLM split 2-3/15,
+wide pool 4/15 (but 2.6 s of rerank on Cloud Run, failing the latency gate).
+So there was no answer run. The modes stay in the code, off by default. Future
+note: a faster reranker or more CPU could make the wide pool viable. Details in
+docs/DECISIONS.md.
+
 **Why.** Multi-part retrieval is the largest measured gap, and Phases 3-5 do
 not touch it. It has to be addressed before holdout's final look in Phase 6.
 

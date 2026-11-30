@@ -811,3 +811,49 @@ def test_latency_excludes_the_recorded_wait():
     assert P.end_to_end_s(old_result) == 4.2
     cached = {"chain_seconds": 0.3, "llm_seconds": 0.8, "cached": True, "wait_seconds": 0.0}
     assert round(P.end_to_end_s(cached), 2) == 1.1
+
+
+def test_a_dropped_connection_is_retried_with_back_off(tmp_path):
+    """The Phase 5b laptop run crashed on httpx's RemoteProtocolError
+    ("Server disconnected", no HTTP code). Such drops are now retried."""
+
+    class RemoteProtocolError(Exception):          # same name as httpx's
+        pass
+
+    calls, slept = [], []
+
+    def backend(model, prompt, config):
+        calls.append(1)
+        if len(calls) <= 2:
+            raise RemoteProtocolError("Server disconnected without sending a response.")
+        return "ok", L.Usage(10, 2, 0)
+
+    llm = L.CachedLLM(backend, L.Cache(str(tmp_path / "c.jsonl")), max_usd=1.0, rpm=0,
+                      sleep=slept.append)
+    reply = llm("gemini-3.5-flash-lite", "answer", "x")
+    assert reply.text == "ok" and len(calls) == 3 and slept == [5.0, 10.0]
+    assert reply.waited == 15.0
+
+
+def test_connection_drops_are_recognised_through_causes_but_other_errors_are_not():
+    class ConnectTimeout(Exception):
+        pass
+
+    wrapped = RuntimeError("client failed")
+    wrapped.__cause__ = ConnectTimeout("timed out")
+    assert L.is_connection_drop(wrapped)
+    assert L.is_connection_drop(ConnectionResetError())
+    assert not L.is_connection_drop(ValueError("bad prompt"))
+
+
+def test_a_persistent_connection_drop_still_fails_after_the_retries(tmp_path):
+    class RemoteProtocolError(Exception):
+        pass
+
+    def backend(model, prompt, config):
+        raise RemoteProtocolError("Server disconnected")
+
+    llm = L.CachedLLM(backend, L.Cache(str(tmp_path / "c.jsonl")), max_usd=1.0, rpm=0,
+                      sleep=lambda s: None, retries=2)
+    with pytest.raises(L.CallFailed, match="RemoteProtocolError"):
+        llm("gemini-3.5-flash-lite", "answer", "x")
