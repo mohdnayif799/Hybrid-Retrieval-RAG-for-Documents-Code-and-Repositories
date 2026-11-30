@@ -673,6 +673,13 @@ dev, list_all coverage is 69.0% @5 and 90.5% @20, and multi-part all-parts@5 is
 
 ## Phase 5: Answer length by intent
 
+**Status (2026-12-01): the prompt rewrite is DROPPED.** A deterministic check
+of the committed answers found no systemic length problem: median 48 words; 6
+long fact answers and 1 short explain answer; no list short by count. The
+rewrite would cost a full dev re-run (about $0.32) and could truncate lists the
+intent rules tag as fact. Instead, Phase 6 reports length and completeness with
+the same rule. Details: docs/DECISIONS.md, v4 Phase 5.
+
 > **Note (2026-11-28):** the judge's `length_fit` agreed with the cross-model
 > check no better than chance (kappa −0.07). Phase 5 must not decide on it.
 > It needs its own length check, for example word-count targets per intent
@@ -754,6 +761,16 @@ questions. Not planned in detail yet.
   stays reproducible.
 * **Report:** dev vs holdout, each against the baseline, with paired bootstrap
   CIs, per question type.
+* **Length and completeness, deterministically** (added 2026-12-01, in place
+  of Phase 5's prompt rewrite):
+  * words per intent and question type, for both arms;
+  * the rule fixed in docs/DECISIONS.md (v4 Phase 5): fact over 120 words,
+    explain over 250, list or summary over 400, explain, list or summary
+    under 15;
+  * list items against the gold list's marked items;
+  * the judge's `length_fit` is not used.
+* **Budget:** $0.32 held back for this run, which comes last (after Phase 5b,
+  cap $0.15, and the small-document re-test, cap $0.08).
 * **Docs:** update `README.md`, the `benchmark/v3/README.md` open items, and
   `DECISIONS.md` (including the holdout-look count). Then stop.
 

@@ -1255,3 +1255,67 @@ to 7 items and 47 words; the judge still says correct).
 * **Tests:** a fake clock shows a 3.5 s pacing wait recorded on the reply and
   excluded from its call time; retry back-off counts as waiting; latency
   excludes the recorded wait.
+
+## v4 Phase 5: answer length by intent: the prompt rewrite is DROPPED (2026-12-01)
+
+Checked from the committed results (`dev_phase4.json`, current production),
+with no model calls, because the judge's `length_fit` is unreliable
+(kappa −0.07) and already says "right" for 99 of 102 answers.
+
+**The rule, stated before counting.** Answered questions only (25 of 127
+were refusals); intent from the production rules.
+* **Too long:** fact over 120 words (the roadmap's target was 1-3
+  sentences, about 75 words); explain over 250; list or summary over 400.
+* **Too short:** explain, list or summary under 15 words.
+* **List completeness:** fewer answer items than the gold list's marked items.
+
+**What it found.**
+
+| Words per answer | n | Median | p90 | Max |
+|---|---|---|---|---|
+| All answered | 102 | 48 | | |
+| fact | 80 | 45.5 | 122 | 265 |
+| list | 10 | 80.5 | 215 | 262 |
+| explain | 12 | 68 | 91 | 179 |
+
+**The 7 flagged answers** (by the claude-ai intent labels):
+
+| id | Intent | Words | Flag | Judge: correct |
+|---|---|---|---|---|
+| `eid-08` | fact | 122 | too long | yes |
+| `dex-01` | fact | 146 | too long | yes |
+| `dex-03` | fact | 134 | too long | partial |
+| `ddi-08` | fact | 208 | too long | partial |
+| `msp-07` | fact | 141 | too long | yes |
+| `msp-12` | fact | 180 | too long | partial |
+| `dpp-05` | explain | 10 | too short | yes |
+
+* **The rules also flagged `ddi-03` (230 words), `ddi-05` (265) and
+  `ddi-07` (126) as long "fact" answers.** They are list and explain
+  questions that the intent rules tag fact, so they are not length problems.
+  * This is also why the rewrite is risky: the rules miss 12 of the 23 list
+    questions, so a "fact: 1-3 sentences" line would cut those lists short.
+* **List completeness: no list answer is short by count.** `lst-01` 7/7,
+  `lst-02` 6/6, `lst-04` 11/11. `lst-05`, `lst-07` and `lst-08` give 8, 14
+  and 11 items against 4, 0 and 3 marked gold lines; their gold lists are
+  partly unmarked, so the marked count is a lower bound.
+
+**Decision.**
+* **No answer-prompt change in Phase 5.** About 6% of answers are long fact
+  answers, half of them already fully correct.
+* **A prompt rewrite would cost a full dev re-run** (about $0.32), more than
+  the remaining budget allows beside Phase 5b and Phase 6.
+* **It would also risk truncating lists** the rules tag as fact.
+* **Instead, Phase 6 reports length and completeness deterministically,**
+  with this same rule, for the final configuration on dev and holdout.
+* **`lst-01` stays on the watch list:** 7 items against the gold's 7 steps.
+
+**Budget order** (about $0.76 left of the $2.00 cap; measured unit cost
+about $0.0026 per judged question):
+1. Phase 5b (multi-part), cap **$0.15**.
+2. The small-document re-test, cap **$0.08**.
+3. Phase 6, last, with **$0.32 held back** (54 holdout questions × 2 arms,
+   answers and judgements, plus 10% for judge retries).
+
+Before each earlier run, the remaining budget minus $0.32 must cover that
+run's cap. Otherwise that run is cut, not Phase 6.
