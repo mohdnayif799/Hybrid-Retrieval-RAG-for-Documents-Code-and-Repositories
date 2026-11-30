@@ -53,8 +53,14 @@ def _ok(v: dict | None) -> bool:
 
 
 def end_to_end_s(stats: dict) -> float:
-    """Chain time, plus the recorded model time when the answer came from the cache."""
-    return stats["chain_seconds"] + (stats["llm_seconds"] if stats.get("cached") else 0.0)
+    """
+    Chain time without the harness's own waiting, plus the recorded model
+    time when the answer came from the cache. Results written before the
+    wait was recorded (Phase 4's own run) have no ``wait_seconds``, so their
+    numbers are unchanged; DECISIONS explains why S3 failed on them.
+    """
+    chain = stats["chain_seconds"] - stats.get("wait_seconds", 0.0)
+    return chain + (stats["llm_seconds"] if stats.get("cached") else 0.0)
 
 
 def answer_usd(stats: dict, price: tuple[float, float]) -> float:

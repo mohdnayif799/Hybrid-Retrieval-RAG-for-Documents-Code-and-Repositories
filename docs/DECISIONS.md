@@ -1241,3 +1241,17 @@ to 7 items and 47 words; the judge still says correct).
   plain top 5 (`RAG_LIST_CONTEXT=off`), and **all 30** with the list
   context.
 * The test asserts both, so it keeps proving the path.
+
+**Harness timing fixed (2026-12-01, before any further latency measurement).**
+* **`llm.py` records on each reply what the harness itself waited:** its
+  rate-limit pacing and any retry back-off (`Reply.waited`). This is kept
+  apart from the model call (`Reply.seconds`).
+* **`run.py` adds two fields to every answer:**
+  * `wait_seconds`: that waiting, summed over the answer's calls;
+  * `pipeline_seconds`: the chain time minus that waiting.
+* **`phase4_report.end_to_end_s` subtracts the wait when it is recorded.**
+  Phase 4's own results predate the field, so the committed report replays
+  identically, and S3's failure stands as measured.
+* **Tests:** a fake clock shows a 3.5 s pacing wait recorded on the reply and
+  excluded from its call time; retry back-off counts as waiting; latency
+  excludes the recorded wait.
