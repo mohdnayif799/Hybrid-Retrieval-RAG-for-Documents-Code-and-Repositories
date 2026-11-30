@@ -1416,3 +1416,11 @@ cap.
 
 **Decision.** Ship only if T1, R1, R2, the latency gate and M1-M4 all pass.
 If any fails, do not merge; report and stop.
+
+**T1, measured right after the rule was committed: PASS.**
+* **On the other 112 dev questions,** the trigger fires on **5** (limit 15):
+  `dco-02`, `dfa-11`, `lst-05`, `lst-08`, `mh-09` (2 list_all, 1
+  paraphrase, 1 keyword, 1 multi_hop).
+* **On the 15 multi-part questions,** it fires on the expected 11 and
+  misses `con-01`, `con-05`, `con-07` and `crs-07`.
+* **16 dev questions are triggered,** each split into 2 parts.
