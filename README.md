@@ -103,6 +103,8 @@ The production demo is containerized with Docker and deployed to **Google Cloud 
 | **Retrieval provenance** | Every returned chunk records whether it was found by semantic search, keyword search, or both |
 | **Multi-chat workspace** | Independent conversations, each with their own sources, history and vector store |
 | **Incremental indexing** | Adding a second source appends to the existing store rather than rebuilding it |
+| **Small-document mode (opt-in)** | With `RAG_SMALL_DOCS=on`, a chat whose documents total 8,000 tokens or less (a resume, a short note) skips retrieval and the model reads every document whole. Sources say "whole document". Off by default: it failed its latency criterion in evaluation (see below) |
+| **List and summary context** | Questions the intent rules tag as list or summary get the neighbouring chunks of their top 3 results (same page, merged without repeating overlaps, at most 12 chunks), so a list cut at a chunk boundary arrives whole |
 | **Typo correction** | Misspelled words are corrected against the chat's own vocabulary before retrieval (no LLM call, under 1 ms); identifiers, English words and anything ambiguous are left alone |
 | **Conversational memory** | Follow-ups such as "what about the next one?" are rewritten into standalone queries before retrieval |
 | **Session response cache** | A repeated question is served from an in-memory cache without an LLM call. The cache is keyed by chat, the chat's document set and the question, so adding documents invalidates it; follow-ups that depend on earlier turns bypass it |
@@ -143,7 +145,10 @@ Before retrieval, `src/query_understanding.py` corrects misspelled words against
 
 On the benchmark's dev split, it took the 7 real misspelled questions from Hit@5 4/7 to 7/7 and changed 2 of 120 clean questions (British spellings normalised; both kept Hit@5). p95 latency is 0.2 ms per query; the index takes 2.4 MB and 0.14 s to build per store, once. A flash-lite LLM rewrite was measured as the alternative and did no better (Hit@5 −0.95 points [−3.8, +1.9] on the misspelled and synthetic-typo sets), at the cost of one more Gemini call per question ([docs/DECISIONS.md](docs/DECISIONS.md), v4 Phase 3). The log line adds `typo_fixes=N intent=label`, with counts and labels only.
 
-### Stage 1: candidate pool (dense + BM25)
+### Small-document mode (opt-in, off by default)
+
+With `RAG_SMALL_DOCS=on`, a chat whose documents total 8,000 tokens or less (characters / 4, overlaps removed) skips retrieval: the model gets every page, rebuilt in order from its chunks and labelled by file and page (`src/context_builder.py`), and the sources say "whole document". On the dev split it answered 13/13 small-document questions correctly (12/13 before) and refused 16/16 unanswerable ones, with fewer prompt tokens. It did not ship because it failed its pre-registered latency criterion. The diagnosis traced the extra time to the evaluation harness's rate-limit wait, not to the mode. It will be re-tested with a corrected harness and fresh criteria after the answer-length phase ([docs/DECISIONS.md](docs/DECISIONS.md), v4 Phase 4).
+
 
 **Dense.** `all-MiniLM-L6-v2` embeddings (384-dimensional, normalised, CPU) in ChromaDB, plain similarity search, top 50. Dense search matches **meaning**: *"how do I cancel"* finds *"termination of the agreement"*. (An earlier version used MMR. LangChain's Chroma wrapper returned the MMR selection in plain similarity order, so it only dropped candidates; it was removed.)
 
@@ -159,6 +164,12 @@ On the benchmark's dev split, it took the 7 real misspelled questions from Hit@5
 `cross-encoder/ms-marco-MiniLM-L6-v2` scores each (question, chunk) pair for the pool's top 20, and the best 5 go into the prompt. Unlike the embedding model, it reads the question and the chunk together, which is what fixes ranking. On dev, Hit@1 rose from 39.8 to 54.9 and Hit@5 from 73.5 to 81.4. On the holdout split, scored once to confirm, Hit@5 rose from 73.5 to 89.8.
 
 It costs about 1.0–1.3 s per question on one vCPU (20 pairs, batch 4) and about 140 MB of memory. The model is baked into the Docker image and warmed in a background thread when the app first renders, so the first question does not pay for loading it.
+
+### List and summary questions: neighbouring chunks
+
+A question the intent rules tag as list or summary also gets the neighbours of its top 3 chunks: the chunk before and after on the same page, two when a bulleted or numbered list runs across the boundary, merged without repeating the overlap, at most 12 chunks. On dev, the share of a list's chunks in the context rose from 69.1% to 88.1% for about 1,000 more prompt tokens; more reranked chunks alone (k = 8, 10 or 12) reached only 78.6%, because the missing items sit next to the chunks already found. Every other question keeps exactly its top 5. `RAG_LIST_CONTEXT=off` restores the plain top 5.
+
+This is what fixes a list question on a resume whose skills run across chunks: in the test suite, the plain top 5 brings 28 of 30 skills, and the list context brings all 30. On dev, the answers to the 10 list questions lost nothing: correct went up for 3 and down for none, and list items supported by a gold passage rose from 55 to 69, with none stitched or invented.
 
 ### Fallbacks: retrieval never breaks
 
@@ -270,7 +281,7 @@ No test needs an API key or downloads a model, so the suite is fast and costs no
 
 ```bash
 python -m pytest tests/ -q
-# 511 passed, 58 subtests passed
+# 532 passed, 58 subtests passed
 ```
 
 | Test file | Tests run | Test functions | Covers |
@@ -278,7 +289,8 @@ python -m pytest tests/ -q
 | `test_hybrid_retrieval.py` | 50 | 50 | Tokenization (whole identifiers plus parts, stopwords kept inside identifiers), BM25 scoring and candidacy, RRF fusion and dedup, the opt-in README pin, retriever determinism |
 | `test_reranking.py` | 25 | 25 | Two-stage retrieval: min-max fusion, reranker batching and its 3 s budget, load failure, every fallback (no BM25, no reranker, reranker error or timeout, empty pool), a real 3-chunk Chroma store, log lines that never contain the question or chunk text, the startup warm-up |
 | `test_query_understanding.py` | 34 | 14 | Typo correction: misspellings of corpus words fixed; corpus words, English words and their inflections, code-like words, short words and first letters left alone; ambiguity and distance limits; the compact index against brute force; the retriever corrects only its search query and logs counts, never text; p95 under 20 ms on a 1,000-chunk store; the intent rules |
-| `test_phase3_eval.py` | 11 | 10 | The Phase 3 measurement and the LLM rewrite comparison, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, committed results without question text |
+| `test_phase3_eval.py` | 20 | 14 | The Phase 3 measurement and the LLM rewrite comparison, and the Phase 4 report, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, criteria L3 and S1-S3 and the new-call guard, committed results without question text |
+| `test_context_builder.py` | 12 | 12 | v4 Phase 4: pages rebuilt from overlapping chunks, neighbours on the same page (two when a list continues), the 12-chunk cap, an unchanged context when no neighbour is added, the small-document limit, the retriever's intent gate and its switch, and the resume case end to end on a real store with a fake LLM: on the shipped path a skills list spanning chunks reaches the model whole only with the list context (28 of 30 skills without it); with small-document mode opted in, the whole document and "whole document" in the sources; the mode off by default |
 | `test_repo_ingestion.py` | 47 | 22 | URL parsing and rejection, path traversal, symlink entries, archive filtering, size/count/bomb limits, repository metadata |
 | `test_citations.py` | 25 | 25 | Location formatting per source type, path-vs-basename grouping, Markdown-safe rendering, location ordering |
 | `test_chunking.py` | 13 | 13 | Language dispatch, line-number accuracy, and a regression test asserting document chunking is byte-identical to the pre-change implementation |
@@ -300,7 +312,7 @@ python -m pytest tests/ -q
 | `test_store_eviction.py` | 3 | 3 | Eviction against real ChromaDB: stops Chroma, closes its files, deletes the store, drops stale BM25 entries |
 | `test_lazy_ocr_import.py` | 1 | 1 | EasyOCR is not imported until a page actually needs OCR |
 
-"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 511 passed, with 58 subtests, from 429 test functions.
+"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 532 passed, with 58 subtests, from 445 test functions.
 
 None of the benchmark tests assert on a measured, corpus-dependent number: they exercise the scoring and configuration code against fixed synthetic fixtures, since the actual benchmark numbers in [Evaluation](#evaluation) are measurements, not invariants, and move if the corpus does.
 
@@ -372,6 +384,7 @@ Hybrid-Retrieval-RAG-for-Documents-Code-and-Repositories/
 │   ├── vector_store.py          # Chroma create/append/load, batched embedding, store stats
 │   ├── store_paths.py           # Store directory naming and cleanup rules
 │   ├── query_understanding.py   # Typo correction against the corpus vocabulary; intent rules
+│   ├── context_builder.py       # Neighbour chunks, overlap-free merging, small-document mode
 │   ├── data/english_words.txt   # Protected English words (bert-base-uncased vocabulary, Apache-2.0)
 │   ├── hybrid_retrieval.py      # BM25 index, candidate pool, two-stage HybridRetriever
 │   ├── reranker.py              # Cross-encoder reranker: loading, time budget, warm-up
@@ -392,7 +405,7 @@ Hybrid-Retrieval-RAG-for-Documents-Code-and-Repositories/
 │
 ├── scripts/                      # Browser check of the sources toggle (fake LLM; not in the suite)
 │
-├── tests/                        # 511 passed, 58 subtests — no API key required
+├── tests/                        # 532 passed, 58 subtests — no API key required
 │
 └── chroma_db_*/                  # Per-chat vector stores (auto-created, gitignored)
     chroma_eval_*/                # Evaluation stores (separate namespace)

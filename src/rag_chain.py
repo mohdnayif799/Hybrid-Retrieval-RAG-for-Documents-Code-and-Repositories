@@ -1,8 +1,19 @@
+import functools
+import os
 import re
+import sys
 
 from google import genai as google_genai
-from langchain_core.runnables import RunnableLambda
 from langchain_core.messages import HumanMessage
+from langchain_core.runnables import RunnableLambda
+
+from src.context_builder import (
+    SMALL_DOC_TOKENS,
+    build_context,
+    estimate_tokens,
+    small_document_pages,
+    whole_document_context,
+)
 from src.hybrid_retrieval import build_hybrid_retriever
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -218,6 +229,45 @@ def _history_to_text(chat_history: list) -> str:
     return "\n".join(lines)
 
 
+# Small-document mode is OFF by default: it failed its pre-registered
+# latency criterion (S3) in v4 Phase 4 (docs/DECISIONS.md). The code stays,
+# so it can be re-tested; RAG_SMALL_DOCS=on enables it.
+_SMALL_DOCS_ENV_SWITCH = "RAG_SMALL_DOCS"
+
+
+def small_documents_enabled() -> bool:
+    return os.environ.get(_SMALL_DOCS_ENV_SWITCH, "off").strip().lower() in {
+        "on", "1", "true", "yes"}
+
+
+@functools.lru_cache(maxsize=16)
+def _small_document_pages(chroma_dir: str, chunk_count: int, limit: int):
+    """Whole documents of a store at or under ``limit`` tokens, else None.
+    ``chunk_count`` keys the cache, so an append re-checks the size."""
+    from src.vector_store import export_chunks
+
+    pages = small_document_pages(export_chunks(chroma_dir), limit)
+    return tuple(pages) if pages else None
+
+
+def load_small_document_pages(chroma_dir: str, limit: int = SMALL_DOC_TOKENS):
+    """The chat's whole documents if it is small (v4 Phase 4), else None."""
+    if not small_documents_enabled() or limit <= 0:
+        return None
+    from src.vector_store import count_chunks
+
+    count = count_chunks(chroma_dir)
+    if count <= 0:
+        return None
+    return _small_document_pages(chroma_dir, count, limit)
+
+
+def log_whole_document(pages: int, tokens: int, stream=None) -> None:
+    """One line per small-document answer: counts only, never text."""
+    print(f"retrieval mode=whole_document pages={int(pages)} tokens={int(tokens)}",
+          file=stream or sys.stderr, flush=True)
+
+
 def build_rag_chain(gemini_api_key: str, model_name: str, chroma_dir: str | None,
                     llm=None):
     """
@@ -249,7 +299,11 @@ def build_rag_chain(gemini_api_key: str, model_name: str, chroma_dir: str | None
     has_documents = chroma_dir is not None
 
     retriever = None
-    if has_documents:
+    # Small-document mode (v4 Phase 4; off unless RAG_SMALL_DOCS=on): a chat
+    # whose documents total at most SMALL_DOC_TOKENS skips retrieval, and the
+    # model reads every document whole, in order.
+    whole_pages = load_small_document_pages(chroma_dir) if has_documents else None
+    if has_documents and whole_pages is None:
         # Two-stage retrieval: a candidate pool of dense search (meaning) and
         # BM25 (exact terms, identifiers, section numbers) fused by score, then
         # a cross-encoder reranker picks the final chunks. See
@@ -280,7 +334,13 @@ def build_rag_chain(gemini_api_key: str, model_name: str, chroma_dir: str | None
             )
 
         # ── Route 2: standard RAG pipeline ────────────────────────────────
-        if chat_history:
+        if whole_pages is not None:
+            # No retrieval, so no standalone rewrite either: the model gets
+            # the whole documents and the history (below).
+            source_docs = list(whole_pages)
+            context = whole_document_context(source_docs)
+            log_whole_document(len(source_docs), estimate_tokens(context))
+        elif chat_history:
             history_text = _history_to_text(chat_history)
             rewrite_prompt = _CONTEXTUALIZE_TEMPLATE.format(
                 history=history_text,
@@ -293,8 +353,11 @@ def build_rag_chain(gemini_api_key: str, model_name: str, chroma_dir: str | None
         else:
             standalone = question
 
-        source_docs = retriever.invoke(standalone)
-        context     = "\n\n".join(doc.page_content for doc in source_docs)
+        if whole_pages is None:
+            source_docs = retriever.invoke(standalone)
+            # Unchanged for most questions; merges neighbour chunks when a
+            # list or summary question got them (src/context_builder.py).
+            context = build_context(source_docs)
 
         if chat_history:
             history_text = _history_to_text(chat_history)

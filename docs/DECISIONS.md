@@ -979,3 +979,265 @@ numbers in `results_phase12.json`, same exact store):
 * **Only 9 of 127 top-5 lists differ:** the 2 clean changes and the 7
   misspelled questions.
 * **3 Hit@5 flips, all gains:** `msp-02`, `msp-06`, `msp-12`.
+
+## v4 Phase 4: list and summary questions; small-document mode
+
+### Pre-registered before any Phase 4 code existed (2026-11-30)
+
+Approved plan: option **(a)**, the larger context is gated by the Phase 3
+intent rules. Dev only. Holdout is untouched until Phase 6. None of this
+changes after results are seen.
+
+**What the intent rules catch on dev** (from Phase 3, recorded here because
+it bounds what Phase 4 can reach):
+
+| Group | Rules catch |
+|---|---|
+| list_all questions | 6/7 (`lst-03` is tagged explain) |
+| Questions labelled list (claude-ai labels) | 10/23 |
+| Summary questions | 0/2 |
+| Multi-part questions | 1/15 tagged list |
+
+* **The 10 questions tagged list:** `lst-01`, `lst-02`, `lst-04`,
+  `lst-05`, `lst-07`, `lst-08`, `dfa-02`, `dfa-09`, `dco-08`, `mh-03`. All
+  10 are list questions by the labels.
+* **This is a small reach,** accepted for safety. Option (b), the larger
+  context for every question, and option (c), improving the rules against
+  labels already seen, were not chosen.
+
+**Baseline on dev** (current production; retrieval from `results_dev.json`,
+answers from `generation/results/dev_typo.json`):
+
+| Group | Retrieval | Answers |
+|---|---|---|
+| list_all (7, all from the `.docx`) | chunk coverage 69.0% @5, 90.5% @20 | correct: 6 yes, 1 partial |
+| Small-document questions (13: 7 PDF, 6 `.txt`) | Hit@5 12/13 | correct: 12 yes; 1 refused (`dpp-02`, a retrieval miss) |
+
+**The two changes:**
+1. **List and summary context.**
+   * For a question the rules tag list or summary, the prompt gets the
+     reranker's top k instead of 5. The top 20 is already scored, so this
+     adds no rerank time.
+   * Optionally, the neighbouring chunks of the top 3 are added: ±1, up to
+     ±2 while a list continues, from the same file, and the same page for
+     PDFs. Overlaps are merged.
+   * Cap: 12 chunks, about 3k tokens.
+   * Every other question keeps exactly today's path.
+2. **Small-document mode.**
+   * **When:** a chat's documents total 8,000 tokens or less (characters / 4,
+     overlaps removed).
+   * **What:** retrieval is skipped. The model gets each whole document,
+     rebuilt in order from the chunks, labelled by file and marked by page.
+   * **Sources:** name the document(s) and pages, as "whole document".
+   * **Kept even though dev shows little gain.** The bug that started this
+     project was a list question on a resume, which is a small document.
+     Summaries of small files fail today, because intent catches 0/2
+     summaries. Small-document mode covers both, whatever the intent.
+
+**Measurement.**
+* **Retrieval sweep (sandbox, no key):**
+  * k ∈ {5, 8, 10, 12} × neighbours off/on, scored by list_all chunk
+    coverage of the context against context tokens;
+  * the ungated variant (k = 10 for every question) is measured for
+    information only and cannot ship in Phase 4.
+* **Generation (one laptop `--tag` dev run, cap $0.30).** Unchanged
+  contexts are served from the cache. New calls are expected for:
+  * the 10 tagged list questions;
+  * the 13 small-document questions, each asked against a store holding
+    only its own document (how a user who uploads one file sees the app);
+  * the 8 unanswerable docs questions (`una-04`, `una-05`, `una-07`,
+    `una-08`, `una-16` to `una-19`), each asked against the PDF alone and
+    against the `.txt` alone: 16 refusal checks.
+
+**Criteria for the list change**
+* **L1, choosing the configuration.**
+  * Among the configurations that raise list_all chunk coverage of the
+    context by at least 10 points (69.0% → 79.0% or more), the one with
+    the best coverage gain per extra context token over k = 5 is chosen.
+  * If none reaches +10 points, no list change ships.
+* **L2, nothing else moves.**
+  * All 117 questions not tagged list or summary keep exactly today's top
+    5.
+  * The 4 tagged questions that are not list_all (`dfa-02`, `dfa-09`,
+    `dco-08`, `mh-03`) lose no gold part from their context.
+* **L3, answers on the 10 tagged questions,** against `dev_typo`:
+  * correct drops for at most 1 question (judge noise);
+  * no answer goes from grounded to ungrounded;
+  * the deterministic list-item check (`answer_features --items`, which
+    counts bulleted and numbered items supported by a gold chunk, by
+    another chunk, or by none) is not worse in total: gold-supported items
+    not fewer, and unsupported ("no chunk") items not more.
+
+**Criteria for small-document mode**
+* **S1:** at least 12 of the 13 answerable small-document questions are
+  correct (today's level), and grounded is 97% or higher.
+* **S2:** all 16 unanswerable checks are refused.
+* **S3:** the median answer time on those 13 is no more than 0.5 s slower
+  than today, on the laptop's own clock.
+  * Reported beside it, per question and as medians: the prompt size in
+    tokens and the answer cost in USD, next to today's (5 retrieved
+    chunks). This shows what sending whole documents costs.
+* **Behaviour test** (not a benchmark number): an end-to-end test with the
+  fake LLM. A short resume-like document plus "list all the skills" must
+  put the whole document in the prompt, and the sources must say "whole
+  document".
+
+**Guard for both:** the run makes new model calls only for questions whose
+context changed, and that count is reported.
+
+**Decision.**
+* **Each change ships on its own criteria.** If a criterion fails, that
+  change does not merge; I report and stop.
+* **When the ones that pass are merged:** CI green, then the deploy is
+  watched and live health checked.
+
+### Sandbox results on dev (2026-11-30; the pre-registration above is unchanged)
+
+**Built.**
+* **`src/context_builder.py`:**
+  * neighbour lookup by (source, page) and `start_index`;
+  * the overlap-free merge of adjacent chunks;
+  * the whole-document rebuild.
+  * Checked on the v3 corpus: all 99 pages rebuilt from their chunks are
+    identical to the source pages, up to the whitespace the splitter drops
+    at chunk edges.
+* **The retriever:** list and summary questions get `LIST_K` chunks plus
+  neighbours. `RAG_LIST_CONTEXT=off` restores the plain top 5.
+* **The chain:** small-document mode, cached per store and chunk count.
+  * `RAG_SMALL_DOCS=off` disables it.
+  * It also skips the follow-up rewrite call, which only existed to feed
+    retrieval.
+  * It logs `retrieval mode=whole_document pages=N tokens=N` (counts only).
+* **Sources:** whole-document answers show "whole document"; neighbour
+  chunks are badged.
+* **The resume test** (`tests/test_context_builder.py`): with the fake LLM
+  on a real Chroma store, "list all the skills" puts every line of the
+  resume in the prompt, makes one model call, and shows "whole document"
+  in the sources.
+
+**L1, the sweep** (`benchmark/v3/list_sweep.py` → `results_phase4_sweep.json`;
+coverage over all 7 list_all questions, tokens = mean context size):
+
+| Configuration | list_all coverage | Gain | Context tokens | Extra | Gain per 1k extra tokens |
+|---|---|---|---|---|---|
+| k=5 (today) | 69.1% | | 1,183 | | |
+| k=8 | 78.6% | +9.5 | 1,771 | +588 | 0.162 |
+| k=10 | 78.6% | +9.5 | 2,156 | +974 | 0.098 |
+| k=12 | 78.6% | +9.5 | 2,541 | +1,359 | 0.070 |
+| **k=5 + neighbours** | **88.1%** | **+19.1** | 2,168 | +986 | **0.193** |
+| k=8 + neighbours | 88.1% | +19.1 | 2,338 | +1,156 | 0.165 |
+| k=10 + neighbours | 83.3% | +14.3 | 2,388 | +1,206 | 0.118 |
+
+* **Chosen: k=5 + neighbours** (`LIST_K = 5`, `LIST_NEIGHBOURS = True`).
+  It has the best gain per extra token among the configurations that gain
+  10 points or more.
+* **More reranked chunks alone does not reach the bar.** k=8, 10 and 12
+  all stop at +9.5 points: the missing list items sit next to the chunks
+  already found, not further down the ranking.
+* **k=10 + neighbours covers less than k=5 + neighbours,** because the
+  12-chunk cap leaves less room for neighbours.
+* **Coverage stops at 88.1%** because `lst-03` keeps its 5 chunks: the rules
+  tag it explain.
+
+**L2: PASS.**
+* With the widest configuration, all 117 untagged questions keep exactly
+  their committed top 5.
+* The 4 tagged questions that are not list_all (`dfa-02`, `dfa-09`,
+  `dco-08`, `mh-03`) lose no gold part.
+* `results_dev.json` was regenerated with the chosen configuration: every
+  top 5 and score is identical. Neighbours are appended after the top 5,
+  and only for list and summary questions.
+* **All 10 tagged questions get neighbours** (8 to 12 chunks instead of
+  5), so the laptop run should make new answer calls for exactly those 10.
+
+**For information (cannot ship in Phase 4):** with k=10 for every question,
+the 15 multi-part questions go from 3/15 to 4/15 with every part in context.
+That supports giving multi-part questions their own phase (5b).
+
+**Still to run (laptop): L3 and S1-S3.**
+* `python -m benchmark.v3.generation.run --split dev --tag phase4 --small-doc-arm`.
+  It prints its estimate before any call: $0.19 at most, against the
+  $0.30 cap.
+* The list-item counts with the list context off and on.
+* `phase4_report.py` applies the criteria from the committed files.
+* **Dry run in the sandbox,** with a fake model and a throwaway cache:
+  * every retrieval and code path of that flow ran end to end;
+  * all 29 small-document checks took the whole-document route;
+  * with an empty cache, the per-run cap stopped the run at $0.30, as it
+    should.
+
+### Laptop results and decision (2026-12-01)
+
+`benchmark/v3/generation/results/dev_phase4.json`, `items_phase4_before.json`,
+`items_phase4_after.json`, `phase4_report_phase4.json` (re-applied here from
+the committed files with identical output).
+* **The run:** 78 new calls (39 answers and 39 judge calls), 234 cached,
+  **$0.104**, against a $0.19 estimate and the $0.30 cap.
+
+| Criterion | Result |
+|---|---|
+| Guard | **PASS.** New answer calls for exactly the 10 tagged questions, none for any other |
+| L3 | **PASS.** Correct drops 0; grounded yes → no 0; correct went up for `dfa-09` (no → yes), `dco-08` and `lst-05` (partial → yes). List items: gold-supported 55 → 69, stitched 1 → 0, invented 1 → 0 |
+| S1 | **PASS.** 13/13 correct (12 before), grounded 100% |
+| S2 | **PASS.** 16/16 unanswerable checks refused |
+| S3 | **FAIL.** Median 1.11 s → 2.70 s, 1.45 s slower against a 0.5 s limit. Prompt tokens 1,160 → 777, answer cost $0.000405 → $0.000401 (medians) |
+
+**Decision.**
+* **The list change ships.**
+* **Small-document mode does not ship.** The code stays, OFF by default;
+  `RAG_SMALL_DOCS=on` enables it.
+* **S3 is not relaxed after seeing the result.**
+
+**Why S3 failed: the measurement, not the mode** (diagnosed from the
+committed results, with no new calls). The 13 questions, before → after:
+
+| | Before (5 chunks) | After (whole document) |
+|---|---|---|
+| Output tokens | 385 total, median 19 | 374 total, median 27 |
+| Words | 306 total, median 15 | 295 total, median 24 |
+| Model time | median 0.78 s | median 0.67 s |
+| Prompt tokens | median 1,160 | median 777 |
+| Chain time minus model time | 0.27-1.48 s (retrieval) | 0.00-3.48 s, with no retrieval |
+
+* **The answers are not longer.** Output tokens and words went down in
+  total, and the model was faster.
+* **The extra time is outside the model call: the harness's rate limiter.**
+  * `llm.py` sleeps to keep 6 s between calls (`--rpm 10`).
+  * In the small-document arm every answer is a new call, and it follows a
+    judge call. Its wait (6 s minus that judge call's duration) falls
+    inside the timed chain. The cached baseline answers never wait.
+  * **Predicted wait = max(0, 6 s − the previous judge call's time).** It
+    matches the observed overhead to 0.01 s for all 12 questions where it
+    can be predicted (`dco-02` 1.78 s, `msp-09` 3.48 s, `kw-08` 0.00 s, ...).
+* **No one-off work is in the timing.** The per-document stores are built
+  before the arm starts. The chain is built before the clock starts. The
+  first question's overhead is 0.03 s.
+* **Without the wait,** the whole-document answers took about 0.7 s,
+  against 1.1 s before (retrieval plus the model).
+* **The mode is not shipped on this run anyway.**
+  * S3 was pre-registered on this measure.
+  * A re-test needs a harness that records the throttle wait separately,
+    and fresh pre-registered criteria. It is in the roadmap, after Phase 5.
+* **Earlier runs are affected the same way.** The `chain_seconds` of any
+  new call in a harness run includes this wait. Latency comparisons
+  between cached and new answers need this correction.
+
+**`lst-01`, checked** (its answer shrank from 14 listed items and 232 words
+to 7 items and 47 words; the judge still says correct).
+* The gold list ("Steps Involved in Report Writing") has **7 numbered
+  steps**. Step 4 has 8 sub-items (the report sections).
+* The new answer has **7 items, all supported by the gold chunk**, and it
+  contains the evidence step.
+* The old 14 items were most likely the 7 steps plus the sub-items.
+* **No missing items by count,** so no regression is recorded. Checking each
+  item's identity needs the answer text (laptop cache only).
+* **On Phase 5's watch list** because of the length change. Phase 5 (answer
+  length by intent) has to keep list answers complete.
+
+**The original bug, on the shipped path** (`tests/test_context_builder.py`).
+* **The fixture:** a resume whose 30-line skills list runs across 3 chunks
+  of 8, with small-document mode off.
+* "list all the skills" puts **28 of 30** skills in the prompt with the
+  plain top 5 (`RAG_LIST_CONTEXT=off`), and **all 30** with the list
+  context.
+* The test asserts both, so it keeps proving the path.

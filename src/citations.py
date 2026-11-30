@@ -163,6 +163,14 @@ def doc_type_label_for(doc) -> str:
     return doc_type_label(doc.metadata.get("source", ""), doc.metadata.get("source_type"))
 
 
+WHOLE_DOCUMENT_LABEL = "whole document"
+
+
+def is_whole_document(doc) -> bool:
+    """A page given to the model whole (small-document mode), not a chunk."""
+    return doc.metadata.get("retrieval") == "whole_document"
+
+
 def retrieval_badge(doc) -> str:
     """Which retriever(s) surfaced a chunk. Set by the RRF layer; absent when
     retrieval fell back to vector-only, in which case nothing is rendered."""
@@ -174,6 +182,8 @@ def retrieval_badge(doc) -> str:
         "bm25": "\U0001f524 keyword",
         "vector+bm25": "\u2b50 semantic + keyword",
         "bm25+vector": "\u2b50 semantic + keyword",
+        "whole_document": "\U0001f4c4 whole document",
+        "neighbour": "\u2195 next to a retrieved chunk",
     }.get(origin, origin)
     return f" · *{label}*"
 
@@ -184,7 +194,8 @@ def build_inline_citations(source_docs: list) -> str:
     for i, doc in enumerate(source_docs, 1):
         key = citation_group_key(doc)
         entry = grouped.setdefault(key, {"name": citation_display_name(doc),
-                                         "doc": doc, "locs": []})
+                                         "doc": doc, "locs": [], "whole": True})
+        entry["whole"] = entry["whole"] and is_whole_document(doc)
         entry["locs"].append((citation_sort_key(doc, i), format_location(doc, i)))
 
     lines = []
@@ -204,7 +215,12 @@ def build_inline_citations(source_docs: list) -> str:
             if label not in seen:
                 seen.add(label)
                 ordered.append(label)
+        where = ", ".join(ordered)
+        if entry["whole"]:
+            # Small-document mode: the model read the file whole.
+            paged = ext in {".pdf", ".pptx"}
+            where = f"{WHOLE_DOCUMENT_LABEL} ({where})" if paged else WHOLE_DOCUMENT_LABEL
         lines.append(
-            f"{emoji} **{escape_markdown(entry['name'])}** \u2014 {', '.join(ordered)}"
+            f"{emoji} **{escape_markdown(entry['name'])}** \u2014 {where}"
         )
     return "\n\n".join(lines)

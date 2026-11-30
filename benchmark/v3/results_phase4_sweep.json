@@ -1,0 +1,765 @@
+{
+ "scored_split": "dev",
+ "store": "chroma_bench_v3_gen",
+ "fingerprint": {
+  "src/hybrid_retrieval.py": "e0bc1d24665d3f57af4bb4545c954eff1664078784ee951b66e4b2a6cb9c22fa",
+  "src/vector_store.py": "f468e3247fde6157816b7d9d48ac5e4b6e5cd44833611114f790a27b50ac2457",
+  "src/chunking.py": "e713ae8b16b91ebcfcdbdb4290c2c6be4e78aeb28b1689e48986fb198e20ad6f",
+  "src/code_languages.py": "fc694f72d62100bf717402824d2750b1ac53490ef3d92000242a30968a4db780",
+  "src/repo_ingestion.py": "3be1e88586fb2b6340d2d8881a858661f36edb747dd5e8c2ea5ecfa969f445ae",
+  "src/data_ingestion.py": "956d1aceea1685e6c16b01c31fc12bd0ec71125d9ef67e09e23a4d5446b8fa59",
+  "src/reranker.py": "51d168b060ee7f7b4a6e0a789d9035a85797df04acea69d851978b3f2ac21069",
+  "src/query_understanding.py": "f788debc6b2e176f9bb61236d3785992b0eaf460e6092c9ee6c6131ce0618a9a",
+  "src/data/english_words.txt": "4ed8e43eb09121a0a05983e4f4859409498337f0accc97185341c76c46bcea35",
+  "src/context_builder.py": "fba49162a5d8d7a076ab328f581a5b1b017f856c26fc0254889883dcaef39b4e",
+  "benchmark/v3/baseline_v3.py": "d1921d35d4adcf596af6caed4e3d41432dbb3853eacb867fd06f7076191c6a79",
+  "benchmark/v3/queries.yaml": "6c3712ab52b9d3ca029be726e493166e376dabdfa0fef94bea627a8a57259d54",
+  "benchmark/v3/split.json": "19f2ab87c1ed66fce580d71bf1098c6d10f828528ad46f4cc919c37d4e4dceaf",
+  "benchmark/v3/gold.py": "6aa0c226c819b79d3fd65b4be74ad4b53ec73b65b98918a52dd3a31da6bec734",
+  "benchmark/v3/dataset.py": "da0af11ac309e6d803f1d9ffcda00870b74aa0c2a3f6f28358bd6e3d34c734b9",
+  "benchmark/v3/corpus.py": "49f524771d18022e7ab623016876c55b74c64b7416bfe10968361f978f3b362d",
+  "benchmark/v3/stats.py": "cb2480ca8c705344c263bfd3306f049893582d9e9ffefe18525746a66f9fea23",
+  "benchmark/v3/evaluate.py": "521996a48c8a94d4a701a0eda3822e29665a295124ac569f6d1d5e3b5367bb78"
+ },
+ "tagged": [
+  "dfa-02",
+  "dfa-09",
+  "dco-08",
+  "lst-01",
+  "lst-02",
+  "lst-04",
+  "lst-05",
+  "lst-07",
+  "lst-08",
+  "mh-03"
+ ],
+ "list_all": [
+  "lst-01",
+  "lst-02",
+  "lst-03",
+  "lst-04",
+  "lst-05",
+  "lst-07",
+  "lst-08"
+ ],
+ "list_all_untagged": [
+  "lst-03"
+ ],
+ "configs": {
+  "k5": {
+   "k": 5,
+   "neighbours": false,
+   "per_question": {
+    "dfa-02": {
+     "chunks": 5,
+     "tokens": 578,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dfa-09": {
+     "chunks": 5,
+     "tokens": 1084,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dco-08": {
+     "chunks": 5,
+     "tokens": 1161,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "lst-01": {
+     "chunks": 5,
+     "tokens": 1215,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-02": {
+     "chunks": 5,
+     "tokens": 1223,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-04": {
+     "chunks": 5,
+     "tokens": 1232,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.3333
+    },
+    "lst-05": {
+     "chunks": 5,
+     "tokens": 1230,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-07": {
+     "chunks": 5,
+     "tokens": 950,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-08": {
+     "chunks": 5,
+     "tokens": 1219,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "mh-03": {
+     "chunks": 5,
+     "tokens": 822,
+     "parts": 0,
+     "n_parts": 2
+    },
+    "lst-03": {
+     "chunks": 5,
+     "tokens": 1209,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.5
+    }
+   },
+   "list_all_coverage": 0.6905,
+   "list_all_tokens": 1182.6,
+   "tagged_tokens": 1071.4,
+   "tagged_chunks": 5.0,
+   "gain": 0.0,
+   "extra_tokens": 0.0,
+   "gain_per_1k_tokens": null
+  },
+  "k8": {
+   "k": 8,
+   "neighbours": false,
+   "per_question": {
+    "dfa-02": {
+     "chunks": 8,
+     "tokens": 1250,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dfa-09": {
+     "chunks": 8,
+     "tokens": 1812,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dco-08": {
+     "chunks": 8,
+     "tokens": 1847,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "lst-01": {
+     "chunks": 8,
+     "tokens": 1941,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-02": {
+     "chunks": 8,
+     "tokens": 1936,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-04": {
+     "chunks": 8,
+     "tokens": 1955,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-05": {
+     "chunks": 8,
+     "tokens": 1945,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-07": {
+     "chunks": 8,
+     "tokens": 1474,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-08": {
+     "chunks": 8,
+     "tokens": 1936,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "mh-03": {
+     "chunks": 8,
+     "tokens": 1355,
+     "parts": 0,
+     "n_parts": 2
+    },
+    "lst-03": {
+     "chunks": 5,
+     "tokens": 1209,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.5
+    }
+   },
+   "list_all_coverage": 0.7857,
+   "list_all_tokens": 1770.9,
+   "tagged_tokens": 1745.1,
+   "tagged_chunks": 8.0,
+   "gain": 0.0952,
+   "extra_tokens": 588.3,
+   "gain_per_1k_tokens": 0.1618
+  },
+  "k10": {
+   "k": 10,
+   "neighbours": false,
+   "per_question": {
+    "dfa-02": {
+     "chunks": 10,
+     "tokens": 1561,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dfa-09": {
+     "chunks": 10,
+     "tokens": 2292,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dco-08": {
+     "chunks": 10,
+     "tokens": 2336,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "lst-01": {
+     "chunks": 10,
+     "tokens": 2325,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-02": {
+     "chunks": 10,
+     "tokens": 2423,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-04": {
+     "chunks": 10,
+     "tokens": 2442,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-05": {
+     "chunks": 10,
+     "tokens": 2424,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-07": {
+     "chunks": 10,
+     "tokens": 1851,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-08": {
+     "chunks": 10,
+     "tokens": 2420,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "mh-03": {
+     "chunks": 10,
+     "tokens": 1727,
+     "parts": 0,
+     "n_parts": 2
+    },
+    "lst-03": {
+     "chunks": 5,
+     "tokens": 1209,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.5
+    }
+   },
+   "list_all_coverage": 0.7857,
+   "list_all_tokens": 2156.3,
+   "tagged_tokens": 2180.1,
+   "tagged_chunks": 10.0,
+   "gain": 0.0952,
+   "extra_tokens": 973.7,
+   "gain_per_1k_tokens": 0.0978
+  },
+  "k12": {
+   "k": 12,
+   "neighbours": false,
+   "per_question": {
+    "dfa-02": {
+     "chunks": 12,
+     "tokens": 1919,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dfa-09": {
+     "chunks": 12,
+     "tokens": 2773,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dco-08": {
+     "chunks": 12,
+     "tokens": 2701,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "lst-01": {
+     "chunks": 12,
+     "tokens": 2814,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-02": {
+     "chunks": 12,
+     "tokens": 2896,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-04": {
+     "chunks": 12,
+     "tokens": 2733,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-05": {
+     "chunks": 12,
+     "tokens": 2896,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-07": {
+     "chunks": 12,
+     "tokens": 2339,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-08": {
+     "chunks": 12,
+     "tokens": 2903,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "mh-03": {
+     "chunks": 12,
+     "tokens": 2042,
+     "parts": 0,
+     "n_parts": 2
+    },
+    "lst-03": {
+     "chunks": 5,
+     "tokens": 1209,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.5
+    }
+   },
+   "list_all_coverage": 0.7857,
+   "list_all_tokens": 2541.4,
+   "tagged_tokens": 2601.6,
+   "tagged_chunks": 12.0,
+   "gain": 0.0952,
+   "extra_tokens": 1358.8,
+   "gain_per_1k_tokens": 0.0701
+  },
+  "k5+nb": {
+   "k": 5,
+   "neighbours": true,
+   "per_question": {
+    "dfa-02": {
+     "chunks": 8,
+     "tokens": 1101,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dfa-09": {
+     "chunks": 12,
+     "tokens": 2052,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dco-08": {
+     "chunks": 11,
+     "tokens": 2292,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "lst-01": {
+     "chunks": 10,
+     "tokens": 2097,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-02": {
+     "chunks": 12,
+     "tokens": 2604,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-04": {
+     "chunks": 11,
+     "tokens": 2396,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-05": {
+     "chunks": 10,
+     "tokens": 2132,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-07": {
+     "chunks": 12,
+     "tokens": 2167,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-08": {
+     "chunks": 12,
+     "tokens": 2574,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "mh-03": {
+     "chunks": 11,
+     "tokens": 1805,
+     "parts": 0,
+     "n_parts": 2
+    },
+    "lst-03": {
+     "chunks": 5,
+     "tokens": 1209,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.5
+    }
+   },
+   "list_all_coverage": 0.881,
+   "list_all_tokens": 2168.4,
+   "tagged_tokens": 2122.0,
+   "tagged_chunks": 10.9,
+   "gain": 0.1905,
+   "extra_tokens": 985.8,
+   "gain_per_1k_tokens": 0.1932
+  },
+  "k8+nb": {
+   "k": 8,
+   "neighbours": true,
+   "per_question": {
+    "dfa-02": {
+     "chunks": 10,
+     "tokens": 1505,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dfa-09": {
+     "chunks": 12,
+     "tokens": 2471,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dco-08": {
+     "chunks": 12,
+     "tokens": 2553,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "lst-01": {
+     "chunks": 12,
+     "tokens": 2628,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-02": {
+     "chunks": 12,
+     "tokens": 2667,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-04": {
+     "chunks": 12,
+     "tokens": 2693,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-05": {
+     "chunks": 11,
+     "tokens": 2329,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-07": {
+     "chunks": 12,
+     "tokens": 2190,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-08": {
+     "chunks": 12,
+     "tokens": 2653,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "mh-03": {
+     "chunks": 12,
+     "tokens": 1986,
+     "parts": 0,
+     "n_parts": 2
+    },
+    "lst-03": {
+     "chunks": 5,
+     "tokens": 1209,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.5
+    }
+   },
+   "list_all_coverage": 0.881,
+   "list_all_tokens": 2338.4,
+   "tagged_tokens": 2367.5,
+   "tagged_chunks": 11.7,
+   "gain": 0.1905,
+   "extra_tokens": 1155.8,
+   "gain_per_1k_tokens": 0.1648
+  },
+  "k10+nb": {
+   "k": 10,
+   "neighbours": true,
+   "per_question": {
+    "dfa-02": {
+     "chunks": 12,
+     "tokens": 1817,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dfa-09": {
+     "chunks": 12,
+     "tokens": 2564,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "dco-08": {
+     "chunks": 12,
+     "tokens": 2638,
+     "parts": 1,
+     "n_parts": 1
+    },
+    "lst-01": {
+     "chunks": 12,
+     "tokens": 2623,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-02": {
+     "chunks": 12,
+     "tokens": 2721,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-04": {
+     "chunks": 12,
+     "tokens": 2700,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.6667
+    },
+    "lst-05": {
+     "chunks": 12,
+     "tokens": 2572,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-07": {
+     "chunks": 12,
+     "tokens": 2170,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "lst-08": {
+     "chunks": 12,
+     "tokens": 2722,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 1.0
+    },
+    "mh-03": {
+     "chunks": 12,
+     "tokens": 2059,
+     "parts": 0,
+     "n_parts": 2
+    },
+    "lst-03": {
+     "chunks": 5,
+     "tokens": 1209,
+     "parts": 1,
+     "n_parts": 1,
+     "coverage": 0.5
+    }
+   },
+   "list_all_coverage": 0.8333,
+   "list_all_tokens": 2388.1,
+   "tagged_tokens": 2458.6,
+   "tagged_chunks": 12.0,
+   "gain": 0.1428,
+   "extra_tokens": 1205.5,
+   "gain_per_1k_tokens": 0.1185
+  }
+ },
+ "l1": {
+  "chosen": "k5+nb",
+  "eligible": [
+   "k5+nb",
+   "k8+nb",
+   "k10+nb"
+  ]
+ },
+ "l2": {
+  "untagged_checked": 117,
+  "untagged_top5_moved": [],
+  "tagged_parts_lost": {},
+  "pass": true
+ },
+ "ungated_k10_multi_part": {
+  "n": 15,
+  "all_parts@5": 3,
+  "all_parts@10": 4,
+  "per_question": {
+   "con-01": {
+    "n_parts": 2,
+    "parts@5": 1,
+    "parts@10": 1,
+    "tokens@10": 1617
+   },
+   "con-05": {
+    "n_parts": 2,
+    "parts@5": 0,
+    "parts@10": 0,
+    "tokens@10": 1598
+   },
+   "con-07": {
+    "n_parts": 2,
+    "parts@5": 0,
+    "parts@10": 1,
+    "tokens@10": 1631
+   },
+   "crs-01": {
+    "n_parts": 3,
+    "parts@5": 1,
+    "parts@10": 2,
+    "tokens@10": 1483
+   },
+   "crs-03": {
+    "n_parts": 2,
+    "parts@5": 0,
+    "parts@10": 0,
+    "tokens@10": 1248
+   },
+   "crs-05": {
+    "n_parts": 2,
+    "parts@5": 1,
+    "parts@10": 1,
+    "tokens@10": 1663
+   },
+   "crs-07": {
+    "n_parts": 3,
+    "parts@5": 0,
+    "parts@10": 0,
+    "tokens@10": 1821
+   },
+   "mh-01": {
+    "n_parts": 2,
+    "parts@5": 1,
+    "parts@10": 2,
+    "tokens@10": 1475
+   },
+   "mh-02": {
+    "n_parts": 2,
+    "parts@5": 1,
+    "parts@10": 1,
+    "tokens@10": 1476
+   },
+   "mh-03": {
+    "n_parts": 2,
+    "parts@5": 0,
+    "parts@10": 0,
+    "tokens@10": 1727
+   },
+   "mh-04": {
+    "n_parts": 2,
+    "parts@5": 0,
+    "parts@10": 1,
+    "tokens@10": 1641
+   },
+   "mh-05": {
+    "n_parts": 2,
+    "parts@5": 1,
+    "parts@10": 1,
+    "tokens@10": 1562
+   },
+   "mh-06": {
+    "n_parts": 2,
+    "parts@5": 2,
+    "parts@10": 2,
+    "tokens@10": 1487
+   },
+   "mh-08": {
+    "n_parts": 2,
+    "parts@5": 2,
+    "parts@10": 2,
+    "tokens@10": 1627
+   },
+   "mh-11": {
+    "n_parts": 2,
+    "parts@5": 2,
+    "parts@10": 2,
+    "tokens@10": 2333
+   }
+  },
+  "note": "information only"
+ },
+ "seconds": 90.4
+}

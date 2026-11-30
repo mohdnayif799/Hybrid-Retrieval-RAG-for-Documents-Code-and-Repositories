@@ -136,6 +136,11 @@ def test_a_fake_llm_run_caches_and_scores_without_the_network(tmp_path):
 @pytest.mark.parametrize("path", [
     os.path.join(ROOT, "benchmark", "v3", "results_phase3.json"),
     os.path.join(ROOT, "benchmark", "v3", "generation", "results", "rewrite_dev.json"),
+    os.path.join(ROOT, "benchmark", "v3", "results_phase4_sweep.json"),
+    os.path.join(ROOT, "benchmark", "v3", "generation", "results", "dev_phase4.json"),
+    os.path.join(ROOT, "benchmark", "v3", "generation", "results", "phase4_report_phase4.json"),
+    os.path.join(ROOT, "benchmark", "v3", "generation", "results", "items_phase4_before.json"),
+    os.path.join(ROOT, "benchmark", "v3", "generation", "results", "items_phase4_after.json"),
 ])
 def test_committed_phase3_results_hold_no_question_text(path):
     if not os.path.exists(path):
@@ -150,3 +155,86 @@ def test_committed_phase3_results_hold_no_question_text(path):
     texts += [t["question"] for t in typo_variants.verify()["items"]]
     leaked = [t for t in texts if len(t) > 12 and t in blob]
     assert not leaked, f"{len(leaked)} question texts found in {os.path.basename(path)}"
+
+
+# ── v4 Phase 4: the report that applies L3 and S1-S3 ─────────────────────────
+
+def _stats(cached, chain, llm, prompt=1000, out=50):
+    return {"cached": cached, "chain_seconds": chain, "llm_seconds": llm,
+            "prompt_tokens": prompt, "output_tokens": out, "thought_tokens": 0}
+
+
+def _v(correct="yes", grounded="yes", refusal_correct="na"):
+    return {"correct": correct, "grounded": grounded, "refusal_correct": refusal_correct}
+
+
+def test_phase4_l3_allows_one_drop_and_no_new_ungrounded_answer():
+    from benchmark.v3.generation import phase4_report as P
+
+    base = {"per_question": {q: {"verdict": _v()} for q in ("a", "b", "c")}}
+    new = {"per_question": {"a": {"verdict": _v("partial")}, "b": {"verdict": _v()},
+                            "c": {"verdict": _v()}}}
+    before = {q: {"current": {"items": {"items": 5, "gold": 4, "other_chunk": 1, "no_chunk": 0}}}
+              for q in "abc"}
+    after = {q: {"current": {"items": {"items": 6, "gold": 5, "other_chunk": 1, "no_chunk": 0}}}
+             for q in "abc"}
+    r = P.l3(base, new, ["a", "b", "c"], before, after)
+    assert r["correct_drops"] == ["a"] and r["pass"] and r["complete"]
+    new["per_question"]["b"]["verdict"] = _v("partial")
+    assert not P.l3(base, new, ["a", "b", "c"], before, after)["pass"]      # two drops
+    new["per_question"]["b"]["verdict"] = _v(grounded="no")
+    assert not P.l3(base, new, ["a", "b", "c"], before, after)["pass"]      # newly ungrounded
+    worse = {q: {"current": {"items": {"items": 6, "gold": 4, "other_chunk": 0, "no_chunk": 2}}}
+             for q in "abc"}
+    new["per_question"]["b"]["verdict"] = _v()
+    assert not P.l3(base, new, ["a", "b", "c"], before, worse)["pass"]      # more invented items
+    assert not P.l3(base, new, ["a", "b", "c"], None, None)["complete"]
+
+
+def test_phase4_small_document_criteria_and_cached_time():
+    from benchmark.v3.generation import phase4_report as P
+
+    ids = [f"q{i}" for i in range(13)]
+    base = {"per_question": {i: {"verdict": _v(), "answer_stats": _stats(True, 0.4, 1.0)}
+                             for i in ids}}
+    rows = {f"{i}@pdf": {"id": i, "answerable": True, "whole_document": True, "verdict": _v(),
+                         "answer_stats": _stats(False, 1.2, 1.1, prompt=2500)} for i in ids}
+    rows.update({f"u{j}@{d}": {"id": f"u{j}", "answerable": False, "whole_document": True,
+                               "verdict": _v("na", "na", "yes"),
+                               "answer_stats": _stats(False, 1.0, 1.0)}
+                 for j in range(8) for d in ("pdf", "txt")})
+    r = P.small_doc(base, {"small_doc": rows}, (0.30, 2.50))
+    assert r["s1"]["pass"] and r["s2"]["pass"] and r["whole_document_route"]
+    # Cached baseline: 0.4 s chain + 1.0 s recorded model time = 1.4 s; new 1.2 s.
+    assert r["s3"]["median_seconds_before"] == 1.4 and r["s3"]["pass"]
+    assert r["s3"]["median_prompt_tokens_after"] == 2500
+    assert r["s3"]["median_usd_after"] > r["s3"]["median_usd_before"]
+    rows["u0@pdf"]["verdict"] = _v("na", "na", "no")
+    rows["q0@pdf"]["verdict"] = _v("partial")
+    rows["q1@pdf"]["verdict"] = _v("no")
+    r = P.small_doc(base, {"small_doc": rows}, (0.30, 2.50))
+    assert not r["s2"]["pass"] and r["s2"]["not_refused"] == ["u0@pdf"]
+    assert r["s1"]["correct_yes"] == 11 and not r["s1"]["pass"]
+
+
+def test_the_small_document_arm_needs_a_tagged_dev_run():
+    from benchmark.v3.generation import run as R
+
+    with pytest.raises(SystemExit, match="small-doc-arm"):
+        R.main(["--small-doc-arm"])
+
+
+def test_phase4_guard_flags_new_calls_outside_the_changed_contexts():
+    from benchmark.v3.generation import phase4_report as P
+
+    sweep = {"l1": {"chosen": "k5+nb"}, "tagged": ["a", "b"],
+             "configs": {"k5": {"per_question": {"a": {"chunks": 5}, "b": {"chunks": 5}}},
+                         "k5+nb": {"per_question": {"a": {"chunks": 9}, "b": {"chunks": 5}}}}}
+    expected = P.expected_changes(sweep)
+    assert expected == ["a"]
+    run = {"per_question": {"a": {"answer_stats": {"cached": False}},
+                            "z": {"answer_stats": {"cached": True}}}}
+    assert P.guard(run, expected)["pass"]
+    run["per_question"]["z"]["answer_stats"]["cached"] = False
+    g = P.guard(run, expected)
+    assert not g["pass"] and g["unexpected"] == ["z"]

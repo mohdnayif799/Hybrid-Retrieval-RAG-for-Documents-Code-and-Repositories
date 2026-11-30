@@ -404,6 +404,22 @@ def print_full(report: dict) -> None:
           f"${led['new_usd']:.4f} spent")
 
 
+def phase4_list_estimate(queries: list, prices: dict, answer_model: str,
+                         judge_model: str) -> dict:
+    """Generous new spend for the questions the intent rules tag list or summary."""
+    from src.query_understanding import detect_intent
+
+    n = sum(detect_intent(q["question"]) in ("list", "summary") for q in queries)
+    a_in, a_out = prices.get(answer_model, (0.0, 0.0))
+    j_in, j_out = prices.get(judge_model, (0.0, 0.0))
+    context = 3000                                   # the 12-chunk cap, about 3k tokens
+    # Calibrated on dev_typo's ledger (judge prompt about context + 900 tokens),
+    # with margins for template, gold, output and thinking.
+    per = ((context + 600) * a_in + 400 * a_out + (context + 1500) * j_in
+           + 200 * j_out) / 1e6
+    return {"questions": n, "usd": round(n * per, 4)}
+
+
 # ── setup ───────────────────────────────────────────────────────────────────
 
 def api_key() -> str | None:
@@ -616,6 +632,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="override a price, USD per 1M tokens")
     parser.add_argument("--archive", help="local psf/requests tarball at the pinned commit")
     parser.add_argument("--store", help="eval store directory (default: chroma_bench_v3_gen)")
+    parser.add_argument("--small-doc-arm", action="store_true",
+                        help="v4 Phase 4: also ask the small-document questions against "
+                             "stores holding only their own document (needs --tag)")
     args = parser.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):
@@ -625,6 +644,8 @@ def main(argv: list[str] | None = None) -> int:
                          "--split holdout --final-look.")
     if args.split == "holdout" and args.pilot:
         raise SystemExit("no pilot on holdout")
+    if args.small_doc_arm and (args.tag is None or args.split != "dev"):
+        raise SystemExit("--small-doc-arm is for a tagged dev run (--tag NAME)")
     if args.tag is not None and (args.pilot or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,30}", args.tag)):
         raise SystemExit("--tag takes a short lowercase name (letters, digits, - or _), "
                          "and is not for pilots")
@@ -699,11 +720,30 @@ def main(argv: list[str] | None = None) -> int:
                     raise SystemExit("run the pilot first (--pilot 5), or pass --judge MODEL")
                 with open(pilot_path, encoding="utf-8") as handle:
                     judge_model = json.load(handle)["judge_chosen"]
+            small_rows = None
+            if args.small_doc_arm:
+                from benchmark.v3.generation import small_docs as SD
+
+                stores = SD.prepare_small_stores(chunks, PROJECT_ROOT)
+                est = SD.estimate_usd(queries, parents, chunks, prices, args.answer_model,
+                                      judge_model)
+                lists = phase4_list_estimate(queries, prices, args.answer_model, judge_model)
+                total = est["usd"] + lists["usd"]
+                print(f"[gen-eval] estimate before any call: small-document arm "
+                      f"{est['checks']} checks ${est['usd']:.4f}; list questions "
+                      f"{lists['questions']} ${lists['usd']:.4f}; total ${total:.4f} "
+                      f"(cap ${args.max_usd:.2f}; cached calls cost nothing)", flush=True)
+                if total > args.max_usd:
+                    raise SystemExit("the estimate is over --max-usd; nothing was called")
             out = run_full(ctx, queries, judge_model, args.noise)
+            if args.small_doc_arm:
+                small_rows = SD.run_arm(ctx, queries, parents, stores, judge_model,
+                                        answer_question, judge_answer)
             report = {**common, "kind": "full", "tag": args.tag, "judge_model": judge_model,
                       "per_question": out["rows"], "aggregates": aggregate(out["rows"]),
                       "wrong_refusals": refusal_diagnosis(out["rows"]),
                       "noise": out["noise"],
+                      **({"small_doc": small_rows} if small_rows is not None else {}),
                       "thinking_setting_dropped_for": sorted(llm.dropped_thinking),
                       "ledger": llm.ledger.summary(), "seconds": round(time.time() - started, 1)}
             if args.split == "dev" and args.tag is None:

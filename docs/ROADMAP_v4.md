@@ -579,6 +579,13 @@ Numbers and differences from this plan: docs/DECISIONS.md, v4 Phase 3.
 
 ## Phase 4: List and summary questions
 
+**Status (2026-12-01): CLOSED. Shipped: the list and summary context** (k=5 +
+neighbours; list_all coverage 69.1% → 88.1%; L1-L3 pass). **Small-document
+mode did not ship:** S1 and S2 passed, but S3 (latency) failed as measured. It
+stays in the code, off by default (`RAG_SMALL_DOCS=on`). The diagnosis is in
+docs/DECISIONS.md: the harness's rate-limit wait was timed inside new calls,
+and the answers were not longer. Re-test planned after Phase 5 (below).
+
 **Goal.** Long lists and summaries arrive whole instead of cut at 5 chunks. On
 dev, list_all coverage is 69.0% @5 and 90.5% @20, and multi-part all-parts@5 is
 20%.
@@ -701,6 +708,36 @@ Phase 2 baseline. Proposed acceptance (please confirm):
 * Fewer output tokens for facts: faster and cheaper (output is 8x the input
   price).
 * More output for lists. Net effect measured.
+
+---
+
+**Carried into Phase 5 from Phase 4.**
+* **Watch list:** `lst-01`'s answer shrank from 232 to 47 words (7 items,
+  matching the gold's 7 steps). Any answer-length change must keep list
+  answers complete. Check list item counts, not only the judge's correct,
+  which is lenient on completeness.
+* **Re-test of small-document mode,** after Phase 5's length changes. It
+  needs:
+  * a harness fix first: record the rate-limit wait separately from the
+    chain time;
+  * fresh pre-registered criteria (S1-S3 re-stated before the run);
+  * the same 13 + 16 checks.
+
+---
+
+## Phase 5b: Multi-part questions (added 2026-11-30, before Phase 6)
+
+**Why.** Multi-part retrieval is the largest measured gap, and Phases 3-5 do
+not touch it. It has to be addressed before holdout's final look in Phase 6.
+
+**Baseline on dev** (15 multi-part questions, 14 of them code multi-hop):
+* all-parts@5 20%, Recall@20 54.4%: even the top 20 holds only half the parts;
+* multi_hop answers correct_yes 3/15 (20%), and 4 of the 15 refused;
+* the intent rules tag 1 of the 15 as list, so Phase 4 does not reach them.
+
+**Open question.** Query decomposition (split the question into its parts
+and retrieve for each) versus a wider candidate pool for multi-part
+questions. Not planned in detail yet.
 
 ---
 
