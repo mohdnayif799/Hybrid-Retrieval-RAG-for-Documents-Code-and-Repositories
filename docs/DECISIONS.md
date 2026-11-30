@@ -951,6 +951,12 @@ human: a cross-model check, not human validation).** 99/127 = 78.0%.
      for the `src/` files. A Windows checkout has CRLF line endings, and
      `evaluate.sha256_path` hashes raw bytes. The code is the same; the
      retrieval numbers reproduce exactly.
+     * **Fixed on 2026-11-30:** `sha256_path` now normalises CRLF to LF
+       before hashing. For the repository's LF files that is the same hash
+       as before, so every recorded fingerprint stays valid except
+       `evaluate.py`'s own. `results_dev.json` was regenerated: same top 5
+       and scores for all 127 questions. A test checks that a CRLF copy of
+       every fingerprinted file hashes the same.
 
 **Decision: ship the deterministic corrector.** Criteria 1, 2 and 4 pass.
 The LLM rewrite does not beat the corrector beyond the noise, and the

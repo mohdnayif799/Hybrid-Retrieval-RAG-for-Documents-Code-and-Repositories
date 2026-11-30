@@ -98,11 +98,11 @@ FINGERPRINT_FILES = (
 
 
 def sha256_path(path: str) -> str:
-    h = hashlib.sha256()
+    """SHA-256 of a file with CRLF normalised to LF, so a Windows checkout
+    (core.autocrlf) fingerprints the same code identically. For the LF files
+    in the repository this equals the plain SHA-256 of the bytes."""
     with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
+        return hashlib.sha256(handle.read().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def fingerprint() -> dict:

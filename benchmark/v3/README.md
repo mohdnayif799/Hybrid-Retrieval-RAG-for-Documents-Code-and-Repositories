@@ -183,4 +183,8 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
       `resource.labels.service_name="rag-qa"` (query in the Phase 2 PR).
     * If it clusters on the first question after a cold start, warm up with a
       realistic batch (20 passages) rather than one pair.
+    * Seen again on 2026-11-30, in the sandbox's dev run for the CRLF
+      fingerprint fix: `eid-01`, the first question, took 3,813 ms and fell
+      back (gold still at rank 1, so no score changed). An immediate re-run
+      had no fallbacks, and that run is the committed `results_dev.json`.
 
