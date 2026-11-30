@@ -979,3 +979,114 @@ numbers in `results_phase12.json`, same exact store):
 * **Only 9 of 127 top-5 lists differ:** the 2 clean changes and the 7
   misspelled questions.
 * **3 Hit@5 flips, all gains:** `msp-02`, `msp-06`, `msp-12`.
+
+## v4 Phase 4: list and summary questions; small-document mode
+
+### Pre-registered before any Phase 4 code existed (2026-11-30)
+
+Approved plan: option **(a)**, the larger context is gated by the Phase 3
+intent rules. Dev only. Holdout is untouched until Phase 6. None of this
+changes after results are seen.
+
+**What the intent rules catch on dev** (from Phase 3, recorded here because
+it bounds what Phase 4 can reach):
+
+| Group | Rules catch |
+|---|---|
+| list_all questions | 6/7 (`lst-03` is tagged explain) |
+| Questions labelled list (claude-ai labels) | 10/23 |
+| Summary questions | 0/2 |
+| Multi-part questions | 1/15 tagged list |
+
+* **The 10 questions tagged list:** `lst-01`, `lst-02`, `lst-04`,
+  `lst-05`, `lst-07`, `lst-08`, `dfa-02`, `dfa-09`, `dco-08`, `mh-03`. All
+  10 are list questions by the labels.
+* **This is a small reach,** accepted for safety. Option (b), the larger
+  context for every question, and option (c), improving the rules against
+  labels already seen, were not chosen.
+
+**Baseline on dev** (current production; retrieval from `results_dev.json`,
+answers from `generation/results/dev_typo.json`):
+
+| Group | Retrieval | Answers |
+|---|---|---|
+| list_all (7, all from the `.docx`) | chunk coverage 69.0% @5, 90.5% @20 | correct: 6 yes, 1 partial |
+| Small-document questions (13: 7 PDF, 6 `.txt`) | Hit@5 12/13 | correct: 12 yes; 1 refused (`dpp-02`, a retrieval miss) |
+
+**The two changes:**
+1. **List and summary context.**
+   * For a question the rules tag list or summary, the prompt gets the
+     reranker's top k instead of 5. The top 20 is already scored, so this
+     adds no rerank time.
+   * Optionally, the neighbouring chunks of the top 3 are added: ±1, up to
+     ±2 while a list continues, from the same file, and the same page for
+     PDFs. Overlaps are merged.
+   * Cap: 12 chunks, about 3k tokens.
+   * Every other question keeps exactly today's path.
+2. **Small-document mode.**
+   * **When:** a chat's documents total 8,000 tokens or less (characters / 4,
+     overlaps removed).
+   * **What:** retrieval is skipped. The model gets each whole document,
+     rebuilt in order from the chunks, labelled by file and marked by page.
+   * **Sources:** name the document(s) and pages, as "whole document".
+   * **Kept even though dev shows little gain.** The bug that started this
+     project was a list question on a resume, which is a small document.
+     Summaries of small files fail today, because intent catches 0/2
+     summaries. Small-document mode covers both, whatever the intent.
+
+**Measurement.**
+* **Retrieval sweep (sandbox, no key):**
+  * k ∈ {5, 8, 10, 12} × neighbours off/on, scored by list_all chunk
+    coverage of the context against context tokens;
+  * the ungated variant (k = 10 for every question) is measured for
+    information only and cannot ship in Phase 4.
+* **Generation (one laptop `--tag` dev run, cap $0.30).** Unchanged
+  contexts are served from the cache. New calls are expected for:
+  * the 10 tagged list questions;
+  * the 13 small-document questions, each asked against a store holding
+    only its own document (how a user who uploads one file sees the app);
+  * the 8 unanswerable docs questions (`una-04`, `una-05`, `una-07`,
+    `una-08`, `una-16` to `una-19`), each asked against the PDF alone and
+    against the `.txt` alone: 16 refusal checks.
+
+**Criteria for the list change**
+* **L1, choosing the configuration.**
+  * Among the configurations that raise list_all chunk coverage of the
+    context by at least 10 points (69.0% → 79.0% or more), the one with
+    the best coverage gain per extra context token over k = 5 is chosen.
+  * If none reaches +10 points, no list change ships.
+* **L2, nothing else moves.**
+  * All 117 questions not tagged list or summary keep exactly today's top
+    5.
+  * The 4 tagged questions that are not list_all (`dfa-02`, `dfa-09`,
+    `dco-08`, `mh-03`) lose no gold part from their context.
+* **L3, answers on the 10 tagged questions,** against `dev_typo`:
+  * correct drops for at most 1 question (judge noise);
+  * no answer goes from grounded to ungrounded;
+  * the deterministic list-item check (`answer_features --items`, which
+    counts bulleted and numbered items supported by a gold chunk, by
+    another chunk, or by none) is not worse in total: gold-supported items
+    not fewer, and unsupported ("no chunk") items not more.
+
+**Criteria for small-document mode**
+* **S1:** at least 12 of the 13 answerable small-document questions are
+  correct (today's level), and grounded is 97% or higher.
+* **S2:** all 16 unanswerable checks are refused.
+* **S3:** the median answer time on those 13 is no more than 0.5 s slower
+  than today, on the laptop's own clock.
+  * Reported beside it, per question and as medians: the prompt size in
+    tokens and the answer cost in USD, next to today's (5 retrieved
+    chunks). This shows what sending whole documents costs.
+* **Behaviour test** (not a benchmark number): an end-to-end test with the
+  fake LLM. A short resume-like document plus "list all the skills" must
+  put the whole document in the prompt, and the sources must say "whole
+  document".
+
+**Guard for both:** the run makes new model calls only for questions whose
+context changed, and that count is reported.
+
+**Decision.**
+* **Each change ships on its own criteria.** If a criterion fails, that
+  change does not merge; I report and stop.
+* **When the ones that pass are merged:** CI green, then the deploy is
+  watched and live health checked.

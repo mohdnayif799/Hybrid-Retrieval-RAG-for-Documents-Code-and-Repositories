@@ -579,6 +579,13 @@ Numbers and differences from this plan: docs/DECISIONS.md, v4 Phase 3.
 
 ## Phase 4: List and summary questions
 
+**Status (2026-11-30): approved with option (a), intent-gated.** Criteria
+pre-registered in docs/DECISIONS.md (v4 Phase 4) before any code. Small-document
+mode stays, whatever the dev gain: it covers list and summary questions on
+small files (the resume bug that started this project) regardless of intent,
+which catches 0/2 summaries. Latency, prompt tokens and cost per question are
+reported for it.
+
 **Goal.** Long lists and summaries arrive whole instead of cut at 5 chunks. On
 dev, list_all coverage is 69.0% @5 and 90.5% @20, and multi-part all-parts@5 is
 20%.
@@ -701,6 +708,22 @@ Phase 2 baseline. Proposed acceptance (please confirm):
 * Fewer output tokens for facts: faster and cheaper (output is 8x the input
   price).
 * More output for lists. Net effect measured.
+
+---
+
+## Phase 5b: Multi-part questions (added 2026-11-30, before Phase 6)
+
+**Why.** Multi-part retrieval is the largest measured gap, and Phases 3-5 do
+not touch it. It has to be addressed before holdout's final look in Phase 6.
+
+**Baseline on dev** (15 multi-part questions, 14 of them code multi-hop):
+* all-parts@5 20%, Recall@20 54.4%: even the top 20 holds only half the parts;
+* multi_hop answers correct_yes 3/15 (20%), and 4 of the 15 refused;
+* the intent rules tag 1 of the 15 as list, so Phase 4 does not reach them.
+
+**Open question.** Query decomposition (split the question into its parts
+and retrieve for each) versus a wider candidate pool for multi-part
+questions. Not planned in detail yet.
 
 ---
 
