@@ -753,3 +753,61 @@ def test_the_labeler_is_required_and_ai_labels_are_a_cross_model_check(tmp_path,
 
     assert A.main(["--labeler", "human"]) == 0
     assert json.loads(out.read_text(encoding="utf-8"))["check"].startswith("human validation")
+
+
+# ── the harness's own waiting is recorded apart from the model call ─────────
+
+def test_rate_limit_wait_is_recorded_separately_from_the_call(tmp_path):
+    """Phase 4's S3 timed the harness's 6 s pacing inside new calls. The wait
+    is now on the reply, and excluded from its call seconds."""
+    now = [0.0]
+    slept = []
+
+    def clock():
+        return now[0]
+
+    def sleep(s):
+        slept.append(s)
+        now[0] += s
+
+    def backend(model, prompt, config):
+        now[0] += 0.5                                   # the model takes 0.5 s
+        return "ok", L.Usage(10, 2, 0)
+
+    llm = L.CachedLLM(backend, L.Cache(str(tmp_path / "c.jsonl")), max_usd=1.0, rpm=10,
+                      sleep=sleep, clock=clock)
+    first = llm("gemini-3.5-flash-lite", "answer", "one")
+    now[0] += 2.0                                       # 2 s of other work (e.g. a judge)
+    second = llm("gemini-3.5-flash-lite", "answer", "two")
+    assert first.waited == 0.0 and first.seconds == 0.5
+    # 6 s pacing: 0.5 s call + 2 s elsewhere = 2.5 s since the last call -> 3.5 s wait.
+    assert second.waited == 3.5 and second.seconds == 0.5 and slept == [3.5]
+    assert llm("gemini-3.5-flash-lite", "answer", "one").waited == 0.0   # cached
+
+
+def test_retry_back_off_counts_as_waiting(tmp_path):
+    calls = []
+
+    class Busy(Exception):
+        code = 503
+
+    def backend(model, prompt, config):
+        calls.append(1)
+        if len(calls) == 1:
+            raise Busy("try later")
+        return "ok", L.Usage(10, 2, 0)
+
+    llm = L.CachedLLM(backend, L.Cache(str(tmp_path / "c.jsonl")), max_usd=1.0, rpm=0,
+                      sleep=lambda s: None)
+    assert llm("gemini-3.5-flash-lite", "answer", "x").waited == 5.0
+
+
+def test_latency_excludes_the_recorded_wait():
+    from benchmark.v3.generation import phase4_report as P
+
+    new_call = {"chain_seconds": 4.2, "llm_seconds": 0.7, "cached": False, "wait_seconds": 3.48}
+    assert round(P.end_to_end_s(new_call), 2) == 0.72
+    old_result = {"chain_seconds": 4.2, "llm_seconds": 0.7, "cached": False}   # no field: as before
+    assert P.end_to_end_s(old_result) == 4.2
+    cached = {"chain_seconds": 0.3, "llm_seconds": 0.8, "cached": True, "wait_seconds": 0.0}
+    assert round(P.end_to_end_s(cached), 2) == 1.1

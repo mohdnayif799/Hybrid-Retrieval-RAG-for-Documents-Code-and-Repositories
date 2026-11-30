@@ -76,12 +76,19 @@ class Usage:
 
 @dataclass
 class Reply:
-    """What callers get back. ``text`` is never logged."""
+    """What callers get back. ``text`` is never logged.
+
+    ``seconds`` is the model call itself. ``waited`` is time the harness spent
+    before or between attempts (its own rate limiting and retry back-off): not
+    part of the pipeline being measured, so timings must subtract it. A cached
+    reply waited 0 s.
+    """
     text: str
     usage: Usage
     seconds: float
     cached: bool
     model: str
+    waited: float = 0.0
 
 
 @dataclass
@@ -246,30 +253,35 @@ class CachedLLM:
                 f"${self.spent_before_usd + self.ledger.new_usd:.4f} in total, against the "
                 f"plan's ${self.max_total_usd:.2f} cap")
 
-        text, usage, seconds = self._call_with_retries(model, prompt, config)
+        text, usage, seconds, waited = self._call_with_retries(model, prompt, config)
         usd = usage.cost(model, self.prices)
-        reply = Reply(text, usage, seconds, cached=False, model=model)
+        reply = Reply(text, usage, seconds, cached=False, model=model, waited=round(waited, 3))
         self.cache.put({"key": key, "model": model, "purpose": purpose, "sample": sample,
                         "text": text, "usage": usage.__dict__, "seconds": round(seconds, 3),
                         "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
         self.ledger.add(model, purpose, reply, usd)
         return reply
 
-    def _throttle(self) -> None:
+    def _throttle(self) -> float:
+        """Sleep to keep min_interval between calls; returns the seconds waited."""
+        waited = 0.0
         if self._last_call is not None and self.min_interval:
             wait = self.min_interval - (self.clock() - self._last_call)
             if wait > 0:
                 self.sleep(wait)
+                waited = wait
         self._last_call = self.clock()
+        return waited
 
     def _call_with_retries(self, model: str, prompt: str, config: dict | None):
         delay = 5.0
+        waited = 0.0                     # harness pacing and back-off, not the model
         for attempt in range(self.retries + 1):
-            self._throttle()
+            waited += self._throttle()
             started = self.clock()
             try:
                 text, usage = self.backend(model, prompt, config)
-                return text, usage, self.clock() - started
+                return text, usage, self.clock() - started, waited
             except Exception as exc:  # classified below: retried, adapted or reported
                 code = _error_code(exc)
                 if (code == 400 and config and "thinking_level" in config
@@ -283,6 +295,7 @@ class CachedLLM:
                     print(f"[gen-eval] {model}: HTTP {code}, retrying in {delay:.0f}s "
                           f"({attempt + 1}/{self.retries})", file=sys.stderr, flush=True)
                     self.sleep(delay)
+                    waited += delay
                     delay *= 2
                     continue
                 raise CallFailed(f"{model}: {type(exc).__name__} (HTTP {code})", code) from exc

@@ -166,6 +166,12 @@ def answer_question(ctx: Context, q: dict, sample: int = 0) -> dict:
             "thought_tokens": sum(r.usage.thoughts for r in replies),
             "llm_seconds": round(sum(r.seconds for r in replies), 3),
             "chain_seconds": round(time.monotonic() - started, 3),
+            # The harness's own rate limiting and retry back-off inside the
+            # chain (0 for cached calls). Not part of the pipeline: latency is
+            # chain_seconds - wait_seconds (see pipeline_seconds).
+            "wait_seconds": round(sum(r.waited for r in replies), 3),
+            "pipeline_seconds": round(time.monotonic() - started
+                                      - sum(r.waited for r in replies), 3),
             "n_context": len(docs),
         },
     }
