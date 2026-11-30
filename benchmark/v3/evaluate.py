@@ -90,6 +90,7 @@ FINGERPRINT_FILES = (
     "src/hybrid_retrieval.py", "src/vector_store.py", "src/chunking.py",
     "src/code_languages.py", "src/repo_ingestion.py", "src/data_ingestion.py",
     "src/reranker.py", "src/query_understanding.py", "src/data/english_words.txt",
+    "src/context_builder.py",
     "benchmark/v3/baseline_v3.py",
     "benchmark/v3/queries.yaml", "benchmark/v3/split.json",
     "benchmark/v3/gold.py", "benchmark/v3/dataset.py", "benchmark/v3/corpus.py",

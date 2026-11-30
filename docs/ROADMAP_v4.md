@@ -579,8 +579,10 @@ Numbers and differences from this plan: docs/DECISIONS.md, v4 Phase 3.
 
 ## Phase 4: List and summary questions
 
-**Status (2026-11-30): approved with option (a), intent-gated.** Criteria
-pre-registered in docs/DECISIONS.md (v4 Phase 4) before any code. Small-document
+**Status (2026-11-30): approved with option (a), intent-gated; built.** Criteria
+pre-registered in docs/DECISIONS.md (v4 Phase 4) before any code. Sandbox: L1
+chose k=5 + neighbours (list_all coverage 69.1% → 88.1%), L2 passes. The laptop
+run for L3 and S1-S3 is still to come. Small-document
 mode stays, whatever the dev gain: it covers list and summary questions on
 small files (the resume bug that started this project) regardless of intent,
 which catches 0/2 summaries. Latency, prompt tokens and cost per question are

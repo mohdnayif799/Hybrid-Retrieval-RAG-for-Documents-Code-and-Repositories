@@ -1090,3 +1090,78 @@ context changed, and that count is reported.
   change does not merge; I report and stop.
 * **When the ones that pass are merged:** CI green, then the deploy is
   watched and live health checked.
+
+### Sandbox results on dev (2026-11-30; the pre-registration above is unchanged)
+
+**Built.**
+* **`src/context_builder.py`:**
+  * neighbour lookup by (source, page) and `start_index`;
+  * the overlap-free merge of adjacent chunks;
+  * the whole-document rebuild.
+  * Checked on the v3 corpus: all 99 pages rebuilt from their chunks are
+    identical to the source pages, up to the whitespace the splitter drops
+    at chunk edges.
+* **The retriever:** list and summary questions get `LIST_K` chunks plus
+  neighbours. `RAG_LIST_CONTEXT=off` restores the plain top 5.
+* **The chain:** small-document mode, cached per store and chunk count.
+  * `RAG_SMALL_DOCS=off` disables it.
+  * It also skips the follow-up rewrite call, which only existed to feed
+    retrieval.
+  * It logs `retrieval mode=whole_document pages=N tokens=N` (counts only).
+* **Sources:** whole-document answers show "whole document"; neighbour
+  chunks are badged.
+* **The resume test** (`tests/test_context_builder.py`): with the fake LLM
+  on a real Chroma store, "list all the skills" puts every line of the
+  resume in the prompt, makes one model call, and shows "whole document"
+  in the sources.
+
+**L1, the sweep** (`benchmark/v3/list_sweep.py` → `results_phase4_sweep.json`;
+coverage over all 7 list_all questions, tokens = mean context size):
+
+| Configuration | list_all coverage | Gain | Context tokens | Extra | Gain per 1k extra tokens |
+|---|---|---|---|---|---|
+| k=5 (today) | 69.1% | | 1,183 | | |
+| k=8 | 78.6% | +9.5 | 1,771 | +588 | 0.162 |
+| k=10 | 78.6% | +9.5 | 2,156 | +974 | 0.098 |
+| k=12 | 78.6% | +9.5 | 2,541 | +1,359 | 0.070 |
+| **k=5 + neighbours** | **88.1%** | **+19.1** | 2,168 | +986 | **0.193** |
+| k=8 + neighbours | 88.1% | +19.1 | 2,338 | +1,156 | 0.165 |
+| k=10 + neighbours | 83.3% | +14.3 | 2,388 | +1,206 | 0.118 |
+
+* **Chosen: k=5 + neighbours** (`LIST_K = 5`, `LIST_NEIGHBOURS = True`).
+  It has the best gain per extra token among the configurations that gain
+  10 points or more.
+* **More reranked chunks alone does not reach the bar.** k=8, 10 and 12
+  all stop at +9.5 points: the missing list items sit next to the chunks
+  already found, not further down the ranking.
+* **k=10 + neighbours covers less than k=5 + neighbours,** because the
+  12-chunk cap leaves less room for neighbours.
+* **Coverage stops at 88.1%** because `lst-03` keeps its 5 chunks: the rules
+  tag it explain.
+
+**L2: PASS.**
+* With the widest configuration, all 117 untagged questions keep exactly
+  their committed top 5.
+* The 4 tagged questions that are not list_all (`dfa-02`, `dfa-09`,
+  `dco-08`, `mh-03`) lose no gold part.
+* `results_dev.json` was regenerated with the chosen configuration: every
+  top 5 and score is identical. Neighbours are appended after the top 5,
+  and only for list and summary questions.
+* **All 10 tagged questions get neighbours** (8 to 12 chunks instead of
+  5), so the laptop run should make new answer calls for exactly those 10.
+
+**For information (cannot ship in Phase 4):** with k=10 for every question,
+the 15 multi-part questions go from 3/15 to 4/15 with every part in context.
+That supports giving multi-part questions their own phase (5b).
+
+**Still to run (laptop): L3 and S1-S3.**
+* `python -m benchmark.v3.generation.run --split dev --tag phase4 --small-doc-arm`.
+  It prints its estimate before any call: $0.19 at most, against the
+  $0.30 cap.
+* The list-item counts with the list context off and on.
+* `phase4_report.py` applies the criteria from the committed files.
+* **Dry run in the sandbox,** with a fake model and a throwaway cache:
+  * every retrieval and code path of that flow ran end to end;
+  * all 29 small-document checks took the whole-document route;
+  * with an empty cache, the per-run cap stopped the run at $0.30, as it
+    should.

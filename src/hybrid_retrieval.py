@@ -57,6 +57,7 @@ Design constraints inherited from the existing app
 from __future__ import annotations
 
 import functools
+import os
 import hashlib
 import re
 import sys
@@ -83,6 +84,15 @@ except ModuleNotFoundError:  # pragma: no cover - exercised only on a broken ins
 FINAL_K      = 5      # chunks that go into the prompt (unchanged context budget)
 POOL_K       = 50     # candidates each retriever contributes to the pool
 FUSION_ALPHA = 0.5    # weight of the dense side in the min-max blend
+# List and summary questions (by the intent rules, src/query_understanding.py)
+# get a larger context: the reranker's top LIST_K, plus, with LIST_NEIGHBOURS,
+# the neighbouring chunks of the top 3 (src/context_builder.py), at most
+# context_builder.MAX_CONTEXT_CHUNKS in all. Chosen on dev (docs/DECISIONS.md,
+# v4 Phase 4). RAG_LIST_CONTEXT=off restores the plain top FINAL_K.
+LIST_K          = 5      # chosen on dev: k=5 + neighbours (L1)
+LIST_NEIGHBOURS = True
+LIST_INTENTS    = frozenset(("list", "summary"))
+_LIST_ENV_SWITCH = "RAG_LIST_CONTEXT"
 # RERANK_TOP_K (20) and RERANK_BUDGET_S (3 s) live in src/reranker.py.
 
 # Legacy constants of the pre-v3 pipeline (MMR + RRF). Not used by the default
@@ -476,6 +486,9 @@ class HybridRetriever(BaseRetriever):
     # before retrieval (src/query_understanding.py, v4 Phase 3). Needs the BM25
     # index's tokens; without BM25 the query is used as typed.
     correct_typos: bool = True
+    # Larger context for list and summary questions (v4 Phase 4).
+    list_k: int = LIST_K
+    list_neighbours: bool = LIST_NEIGHBOURS
     log_stream: Any = None
 
     # ── query understanding ──────────────────────────────────────────────────
@@ -502,6 +515,21 @@ class HybridRetriever(BaseRetriever):
             corrector = TypoCorrector.from_tokens(tokens)
             self.bm25_index.typo_corrector = corrector
         return corrector
+
+    def _neighbour_index(self):
+        """Chunks by page, built once per store from the BM25 index's chunks."""
+        if self.bm25_index is None:
+            return None
+        index = getattr(self.bm25_index, "neighbour_index", None)
+        if index is None:
+            docs = getattr(self.bm25_index, "documents", None)
+            if not docs:
+                return None
+            from src.context_builder import NeighbourIndex
+
+            index = NeighbourIndex(docs)
+            self.bm25_index.neighbour_index = index
+        return index
 
     # ── stage 1: candidate pool ──────────────────────────────────────────────
 
@@ -541,8 +569,10 @@ class HybridRetriever(BaseRetriever):
         intent = detect_intent(query)
         query, typo_fixes = self.correct_query(query)
         pool = self._pool(query)
+        is_list = intent in LIST_INTENTS
+        k = max(self.final_k, self.list_k) if is_list else self.final_k
         candidates = pool[: self.rerank_k]
-        results = pool[: self.final_k]
+        results = pool[: k]
         fallback, rerank_ms, top1 = "none", None, None
 
         if not candidates:
@@ -559,7 +589,7 @@ class HybridRetriever(BaseRetriever):
                     Document(page_content=candidates[i].page_content,
                              metadata={**candidates[i].metadata,
                                        "rerank_score": round(scores[i], 4)})
-                    for i in order[: self.final_k]
+                    for i in order[: k]
                 ]
                 top1 = scores[order[0]]
             except RerankFailed as exc:
@@ -568,6 +598,12 @@ class HybridRetriever(BaseRetriever):
 
         if self.surface_readme:
             results = self._surface_readme_if_missing(results, query)
+        if is_list and self.list_neighbours:
+            index = self._neighbour_index()
+            if index is not None:
+                from src.context_builder import expand_with_neighbours
+
+                results = expand_with_neighbours(results, index)
 
         log_retrieval(pool_size=len(pool), reranked=len(candidates) if rerank_ms is not None else 0,
                       rerank_ms=rerank_ms, top1_score=top1, fallback=fallback,
@@ -721,8 +757,11 @@ def build_hybrid_retriever(chroma_dir: str) -> HybridRetriever:
             print(f"[WARNING] BM25 index unavailable ({exc}) - candidate pool is dense-only.")
             bm25_index = None
 
+    list_context = {}
+    if os.environ.get(_LIST_ENV_SWITCH, "on").strip().lower() in {"off", "0", "false", "no"}:
+        list_context = {"list_k": FINAL_K, "list_neighbours": False}
     return HybridRetriever(vector_store=store, bm25_index=bm25_index,
-                           reranker=get_reranker(), corpus_size=chunk_count)
+                           reranker=get_reranker(), corpus_size=chunk_count, **list_context)
 
 
 # ── Logging ───────────────────────────────────────────────────────────────────

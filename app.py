@@ -27,10 +27,12 @@ from src.response_cache import (
     is_cacheable,
 )
 from src.citations import (
+    WHOLE_DOCUMENT_LABEL,
     build_inline_citations,
     doc_type_label,
     format_location,
     format_reference,
+    is_whole_document,
     retrieval_badge,
 )
 from src.repo_ingestion import (
@@ -291,9 +293,13 @@ def _render_source_chunks(source_docs) -> None:
     for i, doc in enumerate(source_docs, 1):
         sf    = doc.metadata.get("source", "unknown")
         stype = doc.metadata.get("source_type")
+        whole = is_whole_document(doc)
+        location = format_location(doc, i)
+        if whole and os.path.splitext(sf)[1].lower() not in {".pdf", ".pptx"}:
+            location = WHOLE_DOCUMENT_LABEL
         st.markdown(
-            f"**Chunk {i}** — `{format_reference(doc, i)}` "
-            f"· {doc_type_label(sf, stype)} · **{format_location(doc, i)}**"
+            f"**{'Document' if whole else 'Chunk'} {i}** — `{format_reference(doc, i)}` "
+            f"· {doc_type_label(sf, stype)} · **{location}**"
             f"{retrieval_badge(doc)}"
         )
         st.caption(doc.page_content[:500] + "…")
