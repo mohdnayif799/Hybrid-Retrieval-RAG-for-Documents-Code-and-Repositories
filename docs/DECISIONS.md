@@ -1424,3 +1424,36 @@ If any fails, do not merge; report and stop.
 * **On the 15 multi-part questions,** it fires on the expected 11 and
   misses `con-01`, `con-05`, `con-07` and `crs-07`.
 * **16 dev questions are triggered,** each split into 2 parts.
+
+**Sandbox comparison on dev** (`benchmark/v3/multipart_compare.py` →
+`results_phase5b_compare.json`; A2 still to come from the laptop):
+
+| Option | All parts in context (of 15) | Candidate recall | Median context tokens | Added latency: measured / Cloud Run estimate | Expected rerank on Cloud Run | R1 | R2 | Latency |
+|---|---|---|---|---|---|---|---|---|
+| Today | 3 | 0.544 | 858 | | 1.30 s | | | |
+| A1 (rule split, k=5) | 2 | 0.444 | 812 | −0.03 s / +0.05 s | 1.30 s | fail | pass | pass |
+| A1-k8 | 2 | 0.444 | 1,150 | −0.04 s / +0.05 s | 1.30 s | fail | pass | pass |
+| B (wide pool, 40 pairs, k=8) | 4 | 0.644 | 1,268 | +0.35 s / **+1.31 s** | **2.60 s** | fail | pass | **fail** |
+| B-lite (k=8 of 20) | 3 | 0.544 | 1,191 | +0.01 s / 0 s | 1.30 s | fail | pass | pass |
+
+* **The sandbox reranks at 20.9 ms per pair.** The Cloud Run estimate uses
+  65 ms per pair, the pre-registered figure.
+* **No untriggered question changed under any option.** The 5 other
+  triggered questions kept every gold part.
+* **A1 hurts more than it helps:** `mh-06` 2/2 → 0/2, `crs-01` 1/3 → 0/3,
+  `crs-05` 1/2 → 0/2. A clause split loses its subject ("where is that
+  ceiling set" no longer says what "that" is), so the second part's pool
+  is weaker.
+* **B raises candidate recall** (`mh-04` and `mh-05` get every part into
+  the reranker's input). But the reranker, scoring against the whole
+  question, still favours one part: only `mh-02` gains.
+* **B fails the latency gate as pre-registered:** 40 pairs × 65 ms = 2.6 s,
+  within 0.5 s of the 3 s budget.
+* **A2 (LLM split) is pre-registered and still to be measured.** It
+  addresses exactly A1's dangling "that" and "it". If it does not reach
+  6/15, Phase 5b closes with no answer run.
+* **Tooling note.** Benchmark runs must not share the CPU. A dry run of the
+  laptop step, run at the same time as a dev regeneration here, pushed 109
+  of 127 dev questions past the 3 s rerank budget and distorted both runs.
+  Both were discarded and re-run alone. The committed sandbox comparison
+  above was run alone, with no fallbacks.
