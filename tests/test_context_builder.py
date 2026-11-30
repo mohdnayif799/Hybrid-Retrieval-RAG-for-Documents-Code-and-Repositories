@@ -199,8 +199,11 @@ def resume_store(tmp_path, monkeypatch):
 
 
 def test_a_list_question_on_a_resume_sees_the_whole_document(resume_store, monkeypatch, capsys):
+    """Small-document mode (off by default since it failed S3; opted in here)."""
     from src import rag_chain
     from src.citations import build_inline_citations
+
+    monkeypatch.setenv("RAG_SMALL_DOCS", "on")
 
     def no_retrieval(*args, **kwargs):
         raise AssertionError("small-document mode must not retrieve")
@@ -228,10 +231,78 @@ def test_a_list_question_on_a_resume_sees_the_whole_document(resume_store, monke
     assert "mode=whole_document" in err and "Python" not in err  # logs carry no text
 
 
-def test_small_document_mode_can_be_switched_off(resume_store, monkeypatch):
+def test_small_document_mode_is_off_by_default(resume_store, monkeypatch):
     from src import rag_chain
 
-    monkeypatch.setenv("RAG_SMALL_DOCS", "off")
+    monkeypatch.delenv("RAG_SMALL_DOCS", raising=False)
     assert rag_chain.load_small_document_pages(resume_store) is None
-    monkeypatch.delenv("RAG_SMALL_DOCS")
+    monkeypatch.setenv("RAG_SMALL_DOCS", "on")
     assert rag_chain.load_small_document_pages(resume_store) is not None
+
+
+# A resume whose skills list is long enough to run across several chunks:
+# the shape of the bug that started this project (a list cut at 5 chunks).
+SKILL_AREAS = ["Python", "SQL", "Kubernetes", "Terraform", "Airflow", "Kafka", "Spark", "Grafana",
+               "Prometheus", "Ansible", "Docker", "PostgreSQL", "Redis", "Elasticsearch", "React",
+               "TypeScript", "Go", "Rust", "Bash", "Linux", "AWS", "GCP", "Azure", "Jenkins",
+               "GitHub Actions", "Snowflake", "dbt", "Airbyte", "FastAPI", "Django"]
+SKILL_LINES = [f"- {area}: {i + 2} years of hands-on production use and code review"
+               for i, area in enumerate(SKILL_AREAS)]
+LONG_RESUME = ("Jordan Example\nSoftware engineer\n\nSkills\n" + "\n".join(SKILL_LINES)
+               + "\n\nExperience\n" + "\n".join(
+                   f"Role {i}: platform engineer, built deployment pipelines, on-call runbooks "
+                   f"and migration plans for team {i}." for i in range(30)))
+
+
+@pytest.fixture
+def long_resume_store(tmp_path, monkeypatch):
+    pytest.importorskip("chromadb")
+    from langchain_core.embeddings import DeterministicFakeEmbedding
+
+    from src import reranker, vector_store
+
+    # DeterministicFakeEmbedding seeds from a SHA-256 of the text: stable rankings.
+    monkeypatch.setattr(vector_store, "get_embeddings", lambda: DeterministicFakeEmbedding(size=8))
+    monkeypatch.setattr(reranker, "get_reranker", lambda: None)   # fused order; no model download
+    chunks = chunk_documents([page(LONG_RESUME, "jordan_resume.txt")])
+    assert len(chunks) > 5                       # more chunks than the plain top 5
+    chroma_dir = str(tmp_path / "chroma_db_long_resume")
+    vector_store.load_vector_store(chroma_dir).add_documents(chunks)
+    yield chroma_dir
+    vector_store.evict_store(chroma_dir)
+
+
+def _ask(chroma_dir, question):
+    from src import rag_chain
+
+    prompts = []
+
+    class Reply:
+        text = "The skills are listed above."
+
+    def fake_llm(prompt):
+        prompts.append(prompt)
+        return Reply()
+
+    result = rag_chain.build_rag_chain("unused", "m", chroma_dir, llm=fake_llm).invoke(
+        {"input": question, "chat_history": []})
+    return prompts[0], result
+
+
+def test_with_small_document_mode_off_the_resume_list_comes_through_list_context(
+        long_resume_store, monkeypatch, capsys):
+    """The original bug, on the shipped path: a list question about a resume
+    whose list spans chunks, answered from retrieval. The list context
+    (intent list -> neighbours) brings every skill; the plain top 5 does not."""
+    monkeypatch.delenv("RAG_SMALL_DOCS", raising=False)
+
+    monkeypatch.setenv("RAG_LIST_CONTEXT", "off")
+    plain_prompt, _ = _ask(long_resume_store, "list all the skills")
+    assert sum(line in plain_prompt for line in SKILL_LINES) < len(SKILL_LINES)
+
+    monkeypatch.delenv("RAG_LIST_CONTEXT")
+    prompt, result = _ask(long_resume_store, "list all the skills")
+    assert all(line in prompt for line in SKILL_LINES)          # every skill reaches the model
+    assert any(d.metadata.get("retrieval") == C.NEIGHBOUR for d in result["context"])
+    assert all(d.metadata.get("retrieval") != C.WHOLE_DOCUMENT for d in result["context"])
+    assert "intent=list" in capsys.readouterr().err

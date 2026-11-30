@@ -579,14 +579,12 @@ Numbers and differences from this plan: docs/DECISIONS.md, v4 Phase 3.
 
 ## Phase 4: List and summary questions
 
-**Status (2026-11-30): approved with option (a), intent-gated; built.** Criteria
-pre-registered in docs/DECISIONS.md (v4 Phase 4) before any code. Sandbox: L1
-chose k=5 + neighbours (list_all coverage 69.1% → 88.1%), L2 passes. The laptop
-run for L3 and S1-S3 is still to come. Small-document
-mode stays, whatever the dev gain: it covers list and summary questions on
-small files (the resume bug that started this project) regardless of intent,
-which catches 0/2 summaries. Latency, prompt tokens and cost per question are
-reported for it.
+**Status (2026-12-01): CLOSED. Shipped: the list and summary context** (k=5 +
+neighbours; list_all coverage 69.1% → 88.1%; L1-L3 pass). **Small-document
+mode did not ship:** S1 and S2 passed, but S3 (latency) failed as measured. It
+stays in the code, off by default (`RAG_SMALL_DOCS=on`). The diagnosis is in
+docs/DECISIONS.md: the harness's rate-limit wait was timed inside new calls,
+and the answers were not longer. Re-test planned after Phase 5 (below).
 
 **Goal.** Long lists and summaries arrive whole instead of cut at 5 chunks. On
 dev, list_all coverage is 69.0% @5 and 90.5% @20, and multi-part all-parts@5 is
@@ -710,6 +708,20 @@ Phase 2 baseline. Proposed acceptance (please confirm):
 * Fewer output tokens for facts: faster and cheaper (output is 8x the input
   price).
 * More output for lists. Net effect measured.
+
+---
+
+**Carried into Phase 5 from Phase 4.**
+* **Watch list:** `lst-01`'s answer shrank from 232 to 47 words (7 items,
+  matching the gold's 7 steps). Any answer-length change must keep list
+  answers complete. Check list item counts, not only the judge's correct,
+  which is lenient on completeness.
+* **Re-test of small-document mode,** after Phase 5's length changes. It
+  needs:
+  * a harness fix first: record the rate-limit wait separately from the
+    chain time;
+  * fresh pre-registered criteria (S1-S3 re-stated before the run);
+  * the same 13 + 16 checks.
 
 ---
 

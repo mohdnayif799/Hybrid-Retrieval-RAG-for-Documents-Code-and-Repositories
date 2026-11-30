@@ -18,12 +18,27 @@ hold verdicts, tokens and timings only, no text. Holdout is never read.
 
 from __future__ import annotations
 
+import contextlib
 import os
 
 SMALL_DOCS = {
     "pdf": "Deep_Learning_Unit1_Quick_Notes.pdf",
     "txt": "space_planets_moons_advanced.txt",
 }
+
+
+@contextlib.contextmanager
+def small_documents_on():
+    """The mode is off by default in production (it failed S3); the arm measures it on."""
+    previous = os.environ.get("RAG_SMALL_DOCS")
+    os.environ["RAG_SMALL_DOCS"] = "on"
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("RAG_SMALL_DOCS", None)
+        else:
+            os.environ["RAG_SMALL_DOCS"] = previous
 
 
 def store_dir(project_root: str, key: str) -> str:
@@ -46,7 +61,9 @@ def prepare_small_stores(chunks: list, project_root: str) -> dict:
         if not (os.path.isdir(path) and count_chunks(path) == len(subset)):
             print(f"[gen-eval] building the {key} store ({len(subset)} chunks)", flush=True)
             build_store(subset, path, exact=True)
-        if rag_chain.load_small_document_pages(path) is None:
+        with small_documents_on():
+            pages = rag_chain.load_small_document_pages(path)
+        if pages is None:
             raise SystemExit(f"{name} does not take the small-document route; check "
                              "RAG_SMALL_DOCS and the size limit")
         stores[key] = path
@@ -75,10 +92,17 @@ def plan(queries: list, parents: dict) -> list[tuple[str, dict, str]]:
 def run_arm(ctx, queries: list, parents: dict, stores: dict, judge_model: str,
             answer_question, judge_answer) -> dict:
     """Rows keyed '<id>@<doc>': verdict, answer stats, whole-document check."""
-    from src.context_builder import WHOLE_DOCUMENT
-
     rows = {}
     original = ctx.chroma_dir
+    with small_documents_on():
+        return _run_arm(ctx, queries, parents, stores, judge_model, answer_question,
+                        judge_answer, rows, original)
+
+
+def _run_arm(ctx, queries, parents, stores, judge_model, answer_question, judge_answer,
+             rows, original) -> dict:
+    from src.context_builder import WHOLE_DOCUMENT
+
     try:
         for row_id, q, key in plan(queries, parents):
             ctx.chroma_dir = stores[key]

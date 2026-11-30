@@ -1165,3 +1165,79 @@ That supports giving multi-part questions their own phase (5b).
   * all 29 small-document checks took the whole-document route;
   * with an empty cache, the per-run cap stopped the run at $0.30, as it
     should.
+
+### Laptop results and decision (2026-12-01)
+
+`benchmark/v3/generation/results/dev_phase4.json`, `items_phase4_before.json`,
+`items_phase4_after.json`, `phase4_report_phase4.json` (re-applied here from
+the committed files with identical output).
+* **The run:** 78 new calls (39 answers and 39 judge calls), 234 cached,
+  **$0.104**, against a $0.19 estimate and the $0.30 cap.
+
+| Criterion | Result |
+|---|---|
+| Guard | **PASS.** New answer calls for exactly the 10 tagged questions, none for any other |
+| L3 | **PASS.** Correct drops 0; grounded yes → no 0; correct went up for `dfa-09` (no → yes), `dco-08` and `lst-05` (partial → yes). List items: gold-supported 55 → 69, stitched 1 → 0, invented 1 → 0 |
+| S1 | **PASS.** 13/13 correct (12 before), grounded 100% |
+| S2 | **PASS.** 16/16 unanswerable checks refused |
+| S3 | **FAIL.** Median 1.11 s → 2.70 s, 1.45 s slower against a 0.5 s limit. Prompt tokens 1,160 → 777, answer cost $0.000405 → $0.000401 (medians) |
+
+**Decision.**
+* **The list change ships.**
+* **Small-document mode does not ship.** The code stays, OFF by default;
+  `RAG_SMALL_DOCS=on` enables it.
+* **S3 is not relaxed after seeing the result.**
+
+**Why S3 failed: the measurement, not the mode** (diagnosed from the
+committed results, with no new calls). The 13 questions, before → after:
+
+| | Before (5 chunks) | After (whole document) |
+|---|---|---|
+| Output tokens | 385 total, median 19 | 374 total, median 27 |
+| Words | 306 total, median 15 | 295 total, median 24 |
+| Model time | median 0.78 s | median 0.67 s |
+| Prompt tokens | median 1,160 | median 777 |
+| Chain time minus model time | 0.27-1.48 s (retrieval) | 0.00-3.48 s, with no retrieval |
+
+* **The answers are not longer.** Output tokens and words went down in
+  total, and the model was faster.
+* **The extra time is outside the model call: the harness's rate limiter.**
+  * `llm.py` sleeps to keep 6 s between calls (`--rpm 10`).
+  * In the small-document arm every answer is a new call, and it follows a
+    judge call. Its wait (6 s minus that judge call's duration) falls
+    inside the timed chain. The cached baseline answers never wait.
+  * **Predicted wait = max(0, 6 s − the previous judge call's time).** It
+    matches the observed overhead to 0.01 s for all 12 questions where it
+    can be predicted (`dco-02` 1.78 s, `msp-09` 3.48 s, `kw-08` 0.00 s, ...).
+* **No one-off work is in the timing.** The per-document stores are built
+  before the arm starts. The chain is built before the clock starts. The
+  first question's overhead is 0.03 s.
+* **Without the wait,** the whole-document answers took about 0.7 s,
+  against 1.1 s before (retrieval plus the model).
+* **The mode is not shipped on this run anyway.**
+  * S3 was pre-registered on this measure.
+  * A re-test needs a harness that records the throttle wait separately,
+    and fresh pre-registered criteria. It is in the roadmap, after Phase 5.
+* **Earlier runs are affected the same way.** The `chain_seconds` of any
+  new call in a harness run includes this wait. Latency comparisons
+  between cached and new answers need this correction.
+
+**`lst-01`, checked** (its answer shrank from 14 listed items and 232 words
+to 7 items and 47 words; the judge still says correct).
+* The gold list ("Steps Involved in Report Writing") has **7 numbered
+  steps**. Step 4 has 8 sub-items (the report sections).
+* The new answer has **7 items, all supported by the gold chunk**, and it
+  contains the evidence step.
+* The old 14 items were most likely the 7 steps plus the sub-items.
+* **No missing items by count,** so no regression is recorded. Checking each
+  item's identity needs the answer text (laptop cache only).
+* **On Phase 5's watch list** because of the length change. Phase 5 (answer
+  length by intent) has to keep list answers complete.
+
+**The original bug, on the shipped path** (`tests/test_context_builder.py`).
+* **The fixture:** a resume whose 30-line skills list runs across 3 chunks
+  of 8, with small-document mode off.
+* "list all the skills" puts **28 of 30** skills in the prompt with the
+  plain top 5 (`RAG_LIST_CONTEXT=off`), and **all 30** with the list
+  context.
+* The test asserts both, so it keeps proving the path.
