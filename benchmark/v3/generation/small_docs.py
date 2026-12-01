@@ -7,7 +7,7 @@ holding ONLY its own document, which is what a user who uploads one file
 sees:
 
 * the 13 answerable dev questions whose gold lies in the PDF or the .txt
-  (both under 8,000 tokens), each against its own document's store;
+  (both under the 2,000-token small-document limit), each against its own document's store;
 * the 8 unanswerable docs questions, each against the PDF's store and the
   .txt's store: 16 refusal checks.
 

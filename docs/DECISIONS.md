@@ -1569,3 +1569,18 @@ whole-document context are byte-identical to Phase 4's.
   deploy is checked and live health confirmed. Phase 6's final
   configuration then includes it.
 * **Otherwise:** it stays off, and the result is recorded here.
+
+**Before the laptop run.**
+* **The size limit is now 2,000 tokens** (`SMALL_DOC_TOKENS`); the mode is
+  still off by default. `results_dev.json` was regenerated: identical.
+* **The worst-case estimate is calibrated on Phase 4's measurements** of
+  these 13 questions:
+  * at most 95 output tokens (allowance 150);
+  * at most 1,282 prompt tokens with retrieval (allowance 1,500).
+  * It comes to $0.069, under the $0.08 cap.
+* **A dry run with a fake model passed end to end:**
+  * the estimate printed first;
+  * S1 and S2 were re-applied from Phase 4's verdicts;
+  * both arms took their intended routes;
+  * the guard counted exactly 80 fresh calls;
+  * a second run refused cached answers, which have no timing.

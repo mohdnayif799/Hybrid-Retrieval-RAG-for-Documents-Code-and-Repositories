@@ -103,7 +103,7 @@ The production demo is containerized with Docker and deployed to **Google Cloud 
 | **Retrieval provenance** | Every returned chunk records whether it was found by semantic search, keyword search, or both |
 | **Multi-chat workspace** | Independent conversations, each with their own sources, history and vector store |
 | **Incremental indexing** | Adding a second source appends to the existing store rather than rebuilding it |
-| **Small-document mode (opt-in)** | With `RAG_SMALL_DOCS=on`, a chat whose documents total 8,000 tokens or less (a resume, a short note) skips retrieval and the model reads every document whole. Sources say "whole document". Off by default: it failed its latency criterion in evaluation (see below) |
+| **Small-document mode (opt-in)** | With `RAG_SMALL_DOCS=on`, a chat whose documents total 2,000 tokens or less (a one-page resume, a short note) skips retrieval and the model reads every document whole. Sources say "whole document". Off by default: it failed its latency criterion in evaluation (see below) |
 | **List and summary context** | Questions the intent rules tag as list or summary get the neighbouring chunks of their top 3 results (same page, merged without repeating overlaps, at most 12 chunks), so a list cut at a chunk boundary arrives whole |
 | **Typo correction** | Misspelled words are corrected against the chat's own vocabulary before retrieval (no LLM call, under 1 ms); identifiers, English words and anything ambiguous are left alone |
 | **Conversational memory** | Follow-ups such as "what about the next one?" are rewritten into standalone queries before retrieval |
@@ -147,7 +147,7 @@ On the benchmark's dev split, it took the 7 real misspelled questions from Hit@5
 
 ### Small-document mode (opt-in, off by default)
 
-With `RAG_SMALL_DOCS=on`, a chat whose documents total 8,000 tokens or less (characters / 4, overlaps removed) skips retrieval: the model gets every page, rebuilt in order from its chunks and labelled by file and page (`src/context_builder.py`), and the sources say "whole document". On the dev split it answered 13/13 small-document questions correctly (12/13 before) and refused 16/16 unanswerable ones, with fewer prompt tokens. It did not ship because it failed its pre-registered latency criterion. The diagnosis traced the extra time to the evaluation harness's rate-limit wait, not to the mode. It will be re-tested with a corrected harness and fresh criteria after the answer-length phase ([docs/DECISIONS.md](docs/DECISIONS.md), v4 Phase 4).
+With `RAG_SMALL_DOCS=on`, a chat whose documents total 2,000 tokens or less (characters / 4, overlaps removed; lowered from 8,000 because only documents up to about 1,700 tokens were tested) skips retrieval: the model gets every page, rebuilt in order from its chunks and labelled by file and page (`src/context_builder.py`), and the sources say "whole document". On the dev split it answered 13/13 small-document questions correctly (12/13 before) and refused 16/16 unanswerable ones, with fewer prompt tokens. It did not ship because it failed its pre-registered latency criterion. The diagnosis traced the extra time to the evaluation harness's rate-limit wait, not to the mode. It will be re-tested with a corrected harness and fresh criteria after the answer-length phase ([docs/DECISIONS.md](docs/DECISIONS.md), v4 Phase 4).
 
 
 **Dense.** `all-MiniLM-L6-v2` embeddings (384-dimensional, normalised, CPU) in ChromaDB, plain similarity search, top 50. Dense search matches **meaning**: *"how do I cancel"* finds *"termination of the agreement"*. (An earlier version used MMR. LangChain's Chroma wrapper returned the MMR selection in plain similarity order, so it only dropped candidates; it was removed.)
@@ -281,7 +281,7 @@ No test needs an API key or downloads a model, so the suite is fast and costs no
 
 ```bash
 python -m pytest tests/ -q
-# 554 passed, 58 subtests passed
+# 556 passed, 58 subtests passed
 ```
 
 | Test file | Tests run | Test functions | Covers |
@@ -290,7 +290,7 @@ python -m pytest tests/ -q
 | `test_reranking.py` | 25 | 25 | Two-stage retrieval: min-max fusion, reranker batching and its 3 s budget, load failure, every fallback (no BM25, no reranker, reranker error or timeout, empty pool), a real 3-chunk Chroma store, log lines that never contain the question or chunk text, the startup warm-up |
 | `test_query_understanding.py` | 43 | 16 | Typo correction: misspellings of corpus words fixed; corpus words, English words and their inflections, code-like words, short words and first letters left alone; ambiguity and distance limits; the compact index against brute force; the retriever corrects only its search query and logs counts, never text; p95 under 20 ms on a 1,000-chunk store; the intent rules; the pre-registered multi-part trigger and its split |
 | `test_multi_part.py` | 7 | 7 | v4 Phase 5b: retrieval options for multi-part questions, gated by the trigger: untriggered questions unchanged, the split reranks each part within the same 20 pairs and budget, the LLM decomposer path, the wide pool's 40 pairs, the switch, and the comparison's selection rule (R1, R2, the latency gate and the 3 s rerank budget) |
-| `test_phase3_eval.py` | 20 | 14 | The Phase 3 measurement and the LLM rewrite comparison, and the Phase 4 report, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, criteria L3 and S1-S3 and the new-call guard, committed results without question text |
+| `test_phase3_eval.py` | 22 | 16 | The Phase 3 measurement and the LLM rewrite comparison, and the Phase 4 report, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, criteria L3 and S1-S3 and the new-call guard, the small-document re-test's alternating order and latency gate, committed results without question text |
 | `test_context_builder.py` | 12 | 12 | v4 Phase 4: pages rebuilt from overlapping chunks, neighbours on the same page (two when a list continues), the 12-chunk cap, an unchanged context when no neighbour is added, the small-document limit, the retriever's intent gate and its switch, and the resume case end to end on a real store with a fake LLM: on the shipped path a skills list spanning chunks reaches the model whole only with the list context (28 of 30 skills without it); with small-document mode opted in, the whole document and "whole document" in the sources; the mode off by default |
 | `test_repo_ingestion.py` | 47 | 22 | URL parsing and rejection, path traversal, symlink entries, archive filtering, size/count/bomb limits, repository metadata |
 | `test_citations.py` | 25 | 25 | Location formatting per source type, path-vs-basename grouping, Markdown-safe rendering, location ordering |
@@ -313,7 +313,7 @@ python -m pytest tests/ -q
 | `test_store_eviction.py` | 3 | 3 | Eviction against real ChromaDB: stops Chroma, closes its files, deletes the store, drops stale BM25 entries |
 | `test_lazy_ocr_import.py` | 1 | 1 | EasyOCR is not imported until a page actually needs OCR |
 
-"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 554 passed, with 58 subtests, from 460 test functions.
+"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 556 passed, with 58 subtests, from 462 test functions.
 
 None of the benchmark tests assert on a measured, corpus-dependent number: they exercise the scoring and configuration code against fixed synthetic fixtures, since the actual benchmark numbers in [Evaluation](#evaluation) are measurements, not invariants, and move if the corpus does.
 
@@ -406,7 +406,7 @@ Hybrid-Retrieval-RAG-for-Documents-Code-and-Repositories/
 │
 ├── scripts/                      # Browser check of the sources toggle (fake LLM; not in the suite)
 │
-├── tests/                        # 554 passed, 58 subtests — no API key required
+├── tests/                        # 556 passed, 58 subtests — no API key required
 │
 └── chroma_db_*/                  # Per-chat vector stores (auto-created, gitignored)
     chroma_eval_*/                # Evaluation stores (separate namespace)
