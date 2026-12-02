@@ -1731,3 +1731,37 @@ $0.0020) ≈ **$0.28**, plus about 10% for judge retries.
 * **The run saves progress:** every call is cached, so rerunning the same
   command resumes at no cost. It commits and pushes its own results files
   when it finishes.
+
+### Retrieval: the holdout's final look (sandbox, 2026-12-02)
+
+`benchmark/v3/results.json` and `RESULTS.md` (all splits scored once, no
+fallbacks).
+
+| Hit@5 / Hit@1 / MRR@5 / Recall@20 | Dev (113 answerable) | Holdout (49 answerable) |
+|---|---|---|
+| Production (final) | 84.1% / 57.5% / 0.670 / 90.4% | **89.8% / 53.1% / 0.684 / 89.5%** |
+| baseline_v3 (pre-v3) | 73.5% / 39.8% / 0.526 / 84.2% | 73.5% / 44.9% / 0.560 / 81.3% |
+| Production − baseline_v3 (95% CI) | Hit@5 +10.6 [+4.4, +17.7], Hit@1 +17.7 [+8.8, +26.5] | Hit@5 **+16.3 [+6.1, +28.6]**, Hit@1 +8.2 [−8.2, +24.5], MRR@5 +12.3 [+2.2, +22.7], Recall@20 +8.2 [+2.0, +16.3] |
+
+**v4's own retrieval change on holdout, against PR #6's production on the
+same 49 questions.** The only v4 change there is typo correction:
+* **Hit@5 and Recall@20 are unchanged** (no Hit@5 flips).
+* **Hit@1 −2.0 points [−6.1, 0.0], MRR@5 −1.5 [−4.6, 0.0].**
+* **Only 3 holdout top-5 lists changed, all misspelled questions:**
+  * `msp-04`'s gold moved from rank 1 to rank 4;
+  * `msp-08` and `msp-10` stayed at rank 1.
+* **On dev, the corrector took the misspelled questions from Hit@5 4/7 to
+  7/7.** On holdout, all 4 misspelled questions were already in the top 5
+  before v4, so there was nothing to recover, and one lost rank 1.
+* **Reported as-is.** By the pre-registered rule, nothing in production
+  changes after this look.
+
+**Dev-vs-holdout gaps, as-is:**
+* production Hit@5 is higher on holdout (+5.7 points);
+* Hit@1 is lower (−4.4);
+* Recall@20 is about the same.
+* Holdout multi-part questions: all parts in the top 5 for 4 of 9 (dev: 3
+  of 15). Phase 5b shipped nothing, so this is the v3 retrieval.
+* Holdout list_all chunk coverage @5: 0.75, 1.0 and 0.5 on its 3
+  questions. The neighbours come after the top 5, so @5 does not measure
+  them.

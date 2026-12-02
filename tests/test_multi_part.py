@@ -139,3 +139,27 @@ def test_llm_sub_questions_are_parsed_or_fall_back():
         "Where is X set?", "How is Y used?"]
     assert M.parse_parts("Only one line", "original") == ["original"]
     assert M.parse_parts("a\nb\nc\nd", "q") == ["a", "b", "c"]
+
+
+def test_the_typo_correction_switch(monkeypatch):
+    from src import hybrid_retrieval as H
+
+    captured = {}
+
+    class Fake(HybridRetriever):
+        def __init__(self, **kw):
+            captured.clear()
+            captured.update(kw)
+            super().__init__(**kw)
+
+    monkeypatch.setattr(H, "HybridRetriever", Fake)
+    monkeypatch.setattr("src.vector_store.load_vector_store", lambda d: None)
+    monkeypatch.setattr("src.vector_store.count_chunks", lambda d: 0)
+    monkeypatch.setattr(H, "BM25_AVAILABLE", False)
+    monkeypatch.setattr("src.reranker.get_reranker", lambda: None)
+    monkeypatch.delenv("RAG_TYPO_CORRECTION", raising=False)
+    H.build_hybrid_retriever("unused")
+    assert "correct_typos" not in captured                  # default: on
+    monkeypatch.setenv("RAG_TYPO_CORRECTION", "off")
+    H.build_hybrid_retriever("unused")
+    assert captured["correct_typos"] is False
