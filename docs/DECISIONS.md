@@ -1584,3 +1584,28 @@ whole-document context are byte-identical to Phase 4's.
   * both arms took their intended routes;
   * the guard counted exactly 80 fresh calls;
   * a second run refused cached answers, which have no timing.
+
+**First laptop attempt (2026-12-02): interrupted, no result.**
+* **What happened:** the run reached the 13th question (`msp-09`), then the
+  laptop's connection dropped for longer than the retry back-off (4
+  retries, about 75 s; `ConnectError`). No results file was written: the
+  timings were held only in memory.
+* **The attempt spent about $0.033.** It counts against the re-test's $0.08
+  cap.
+* **Harness changes, with nothing about the criteria changed:**
+  * every timed call is appended to a local progress file the moment it
+    finishes, and a rerun with the same `--sample-offset` resumes from it;
+  * a call that is cached but not recorded has lost its timing, so it is
+    refused (a new `--sample-offset` gives fresh calls);
+  * `--max-usd` is now the re-test's cap across attempts: earlier attempts'
+    spend (fresh-sample answer calls in the cache, dated from 2026-12-01)
+    counts against it;
+  * the per-call hard cap is $0.08 minus that, so no call can take the
+    total past $0.08;
+  * the start estimate uses the attempts' real mean cost per call × 1.2
+    (costs are stable: no thinking, short answers).
+* **The guard is now** 78 timed calls in all (resumed or new), with the
+  total re-test spend at or under the cap.
+* **Dry run of this exact situation:** the first attempt dropped, the same
+  offset was refused, `--sample-offset 10` dropped again partway, and the
+  same command resumed. It finished at $0.070 in all, under the cap.
