@@ -238,3 +238,43 @@ def test_phase4_guard_flags_new_calls_outside_the_changed_contexts():
     run["per_question"]["z"]["answer_stats"]["cached"] = False
     g = P.guard(run, expected)
     assert not g["pass"] and g["unexpected"] == ["z"]
+
+
+# ── the small-document re-test (benchmark/v3/generation/smalldoc_latency.py) ──
+
+def _call(row, arm, pipeline, retrieval=0.0, rerank=0.0, pairs=0, warmup=False):
+    return {"row": row, "arm": arm, "warmup": warmup, "pipeline_s": pipeline, "llm_s": 0.6,
+            "retrieval_s": retrieval, "rerank_s": rerank, "pairs": pairs, "wait_s": 0.0,
+            "prompt_tokens": 800 if arm == "on" else 1200, "output_tokens": 30,
+            "thought_tokens": 0}
+
+
+def test_smalldoc_order_alternates_and_the_gate_uses_the_larger_estimate():
+    from benchmark.v3.generation import smalldoc_latency as S
+
+    assert [S.order(r) for r in range(3)] == [("on", "off"), ("off", "on"), ("on", "off")]
+    calls = [_call("q1", "on", 9.9, warmup=True)]          # warm-up: ignored
+    for q in ("q1", "q2", "q3"):
+        for _ in range(3):
+            calls.append(_call(q, "on", 0.7))
+            # off: 0.9 s in all, of which 0.3 s retrieval, 0.1 s rerank of 8 pairs.
+            calls.append(_call(q, "off", 0.9, retrieval=0.3, rerank=0.1, pairs=8))
+    r = S.summarise(calls, (0.30, 2.50))
+    assert r["timed_calls"] == 18 and r["questions"] == 3
+    assert r["median_diff_laptop_s"] == -0.2
+    # Cloud Run: off = 0.6 s model + 8 x 0.065 s rerank + 0.2 s other x (0.065 / 0.0125).
+    assert abs(r["median_diff_cloud_run_s"] - (0.7 - (0.6 + 0.52 + 0.2 * 5.2))) < 1e-3
+    assert r["gate_value_s"] == -0.2 and r["pass"] and r["share_on_faster"] == 1.0
+    assert r["medians"]["on_prompt_tokens"] == 800 and r["medians"]["off_usd"] > 0
+
+
+def test_smalldoc_gate_fails_when_the_on_arm_is_slower_by_more_than_half_a_second():
+    from benchmark.v3.generation import smalldoc_latency as S
+
+    calls = []
+    for q in ("q1", "q2"):
+        for _ in range(3):
+            calls.append(_call(q, "on", 1.6))
+            calls.append(_call(q, "off", 0.9, retrieval=0.3, rerank=0.1, pairs=8))
+    r = S.summarise(calls, (0.30, 2.50))
+    assert r["median_diff_laptop_s"] == 0.7 and not r["pass"]

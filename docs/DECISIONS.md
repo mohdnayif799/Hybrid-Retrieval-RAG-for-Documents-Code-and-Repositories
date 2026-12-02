@@ -1495,3 +1495,150 @@ $0.0004.
   no HTTP code), which `llm.py` did not retry. Connection drops and
   timeouts are now retried with the same back-off as HTTP 429/5xx (tests
   added).
+
+## v4: small-document mode re-test (pre-registered 2026-12-01, before any code)
+
+The re-test runs on the fixed harness, which records the rate-limit wait
+apart from the chain time. Dev only, cap **$0.08**. Budget check: about
+$0.76 left minus the $0.32 held back for Phase 6 leaves $0.44.
+
+**What is reused.** The answer prompt (`71d923dbc90a`) and the
+whole-document context are byte-identical to Phase 4's.
+* **S1 and S2 are re-applied to Phase 4's committed verdicts**
+  (`dev_phase4.json`, `small_doc` rows).
+* **The harness first checks the prompt hash** and refuses to run if it
+  changed.
+* **No new judge calls.**
+
+**What is re-measured: latency, with fresh calls.**
+* **Questions:** the 13 answerable small-document questions (7 on the PDF,
+  6 on the `.txt`).
+* **Arms, on each question's single-document store,** which is what a user
+  with one small file sees: small-document mode on, and off (today's path,
+  retrieval and the Phase 4 list context).
+* **Repeats:** 3 per arm, alternating per question (on, off, off, on, on,
+  off). Each call bypasses the cache with a new sample number. Answers are
+  not judged.
+* **Warm-up:** one question pair first, not counted.
+* **Timing:** `pipeline_seconds` = chain time minus the harness's
+  rate-limit wait and retry back-off.
+
+**Criteria.**
+* **S1:** at least 12 of the 13 answerable questions correct, and grounded
+  at 97% or higher (Phase 4's verdicts).
+* **S2:** 16/16 unanswerable checks refused (Phase 4's verdicts).
+* **S3′, latency.**
+  * Take each question's median over its 3 repeats per arm, then the median
+    across the 13 questions of (on − off).
+  * It must be **0.5 s or less**, using **the larger of the laptop number
+    and a Cloud Run estimate.**
+  * In the estimate, the off arm's laptop rerank time is replaced by **its
+    actual rerank pairs × 0.065 s** (a single-document store has 4-8 chunks,
+    so fewer than 20 pairs).
+  * Its other retrieval work is scaled by the Cloud Run / laptop per-pair
+    ratio, as in Phase 5b.
+  * The on arm has no retrieval to scale.
+* **Reported, not gated:** prompt tokens and answer cost per question
+  (medians, both arms), each arm's model time alone, and the share of
+  repeats where the on arm was faster.
+* **Guard:** 13 × 2 × 3 = 78 fresh answer calls plus 2 warm-up calls, and
+  no judge calls.
+* **Cost estimate:** about $0.035, printed before any call; the run refuses
+  to start above $0.08.
+
+**The size limit: option (b), lowered from 8,000 to 2,000 tokens.**
+* **Only small documents were tested:** the PDF (654 tokens) and the .txt
+  (1,716).
+* **Option (a), a near-limit check, was considered and rejected.**
+  * 18 dev questions have gold inside an approximately 7,500-token prefix
+    of the .docx.
+  * But a near-limit answer costs about $0.0024 and its judgement, with the
+    whole document as context, about $0.0075.
+  * The cap leaves room for about 4 of them, and a "no worse than today"
+    gate on 4 questions is not an honest quality measurement.
+* **2,000 tokens still covers a one-page resume, the main real use.** A
+  longer resume falls back to retrieval plus the Phase 4 list context, the
+  shipped path that already brings a resume's whole skills list.
+* **Documents between 2,000 and 8,000 tokens are untested.** A proper
+  near-limit check (the 18 questions, both arms, judged) would cost about
+  $0.20.
+
+**Decision.**
+* **Ship:** if S1, S2 and S3′ all pass, small-document mode becomes on by
+  default, with the 2,000-token limit. Merge once CI is green, then the
+  deploy is checked and live health confirmed. Phase 6's final
+  configuration then includes it.
+* **Otherwise:** it stays off, and the result is recorded here.
+
+**Before the laptop run.**
+* **The size limit is now 2,000 tokens** (`SMALL_DOC_TOKENS`); the mode is
+  still off by default. `results_dev.json` was regenerated: identical.
+* **The worst-case estimate is calibrated on Phase 4's measurements** of
+  these 13 questions:
+  * at most 95 output tokens (allowance 150);
+  * at most 1,282 prompt tokens with retrieval (allowance 1,500).
+  * It comes to $0.069, under the $0.08 cap.
+* **A dry run with a fake model passed end to end:**
+  * the estimate printed first;
+  * S1 and S2 were re-applied from Phase 4's verdicts;
+  * both arms took their intended routes;
+  * the guard counted exactly 80 fresh calls;
+  * a second run refused cached answers, which have no timing.
+
+**First laptop attempt (2026-12-02): interrupted, no result.**
+* **What happened:** the run reached the 13th question (`msp-09`), then the
+  laptop's connection dropped for longer than the retry back-off (4
+  retries, about 75 s; `ConnectError`). No results file was written: the
+  timings were held only in memory.
+* **The attempt spent about $0.033.** It counts against the re-test's $0.08
+  cap.
+* **Harness changes, with nothing about the criteria changed:**
+  * every timed call is appended to a local progress file the moment it
+    finishes, and a rerun with the same `--sample-offset` resumes from it;
+  * a call that is cached but not recorded has lost its timing, so it is
+    refused (a new `--sample-offset` gives fresh calls);
+  * `--max-usd` is now the re-test's cap across attempts: earlier attempts'
+    spend (fresh-sample answer calls in the cache, dated from 2026-12-01)
+    counts against it;
+  * the per-call hard cap is $0.08 minus that, so no call can take the
+    total past $0.08;
+  * the start estimate uses the attempts' real mean cost per call × 1.2
+    (costs are stable: no thinking, short answers).
+* **The guard is now** 78 timed calls in all (resumed or new), with the
+  total re-test spend at or under the cap.
+* **Dry run of this exact situation:** the first attempt dropped, the same
+  offset was refused, `--sample-offset 10` dropped again partway, and the
+  same command resumed. It finished at $0.070 in all, under the cap.
+
+**Results (laptop, 2026-12-02; `results/smalldoc_retest_dev.json`).** All
+criteria pass.
+
+| Criterion | Result |
+|---|---|
+| S1 (Phase 4 verdicts) | **PASS.** 13/13 correct, grounded 100% |
+| S2 (Phase 4 verdicts) | **PASS.** 16/16 refused |
+| S3′ | **PASS.** Median on − off: **−0.094 s** on the laptop, **−0.299 s** on the Cloud Run estimate (gate: the larger, −0.094 s, at most 0.5 s) |
+| Guard | **PASS.** 78 timed calls; re-test spend **$0.063** in all, both attempts included, under the $0.08 cap |
+
+| Medians over the 13 questions | On (whole document) | Off (retrieval) |
+|---|---|---|
+| Pipeline time, laptop | 0.657 s | 0.797 s |
+| Pipeline time, Cloud Run estimate | 0.657 s | 1.002 s |
+| Model time | 0.656 s | 0.625 s |
+| Prompt tokens | 777 | 783 |
+| Answer cost | $0.000351 | $0.000382 |
+
+* **On was faster in 80% of the paired repeats.** The laptop reranked at
+  28.8 ms per pair.
+
+**Decision: small-document mode ships, on by default, with the 2,000-token
+limit** (`RAG_SMALL_DOCS=off` disables it).
+* **The speed gain is small, and it comes from skipping retrieval.** Model
+  time is about the same (0.66 s vs 0.63 s). Prompt tokens are nearly
+  equal (777 vs 783), because the test documents are tiny: the whole PDF
+  or .txt is about the size of 4-5 retrieved chunks.
+* **The main value is that small files go to the model whole.** A list or
+  summary question about a one-page resume or note sees everything,
+  whatever the intent rules say.
+* **Documents between 2,000 and 8,000 tokens remain untested** and go
+  through retrieval.

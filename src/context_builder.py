@@ -13,7 +13,7 @@ page in order, overlapping by the splitter's overlap. That is enough to:
 * rebuild every page of a small chat's documents, in order.
 
 Nothing here logs text. Token counts are estimated as characters / 4, the
-same rule the roadmap used to set the 8,000-token small-document limit.
+same rule the roadmap used for the small-document limit.
 """
 
 from __future__ import annotations
@@ -24,7 +24,10 @@ from collections.abc import Iterable, Sequence
 
 from langchain_core.documents import Document
 
-SMALL_DOC_TOKENS = 8000          # a chat at or under this gets whole documents
+# A chat at or under this gets whole documents (when the mode is on). Lowered
+# from the roadmap's 8,000 to 2,000 tokens: only documents up to 1,716 tokens
+# were tested (docs/DECISIONS.md, small-document re-test); larger is untested.
+SMALL_DOC_TOKENS = 2000
 MAX_CONTEXT_CHUNKS = 12          # list/summary context cap (≈ 3k tokens)
 NEIGHBOUR_SEEDS = 3              # neighbours are added around the top 3 chunks
 WHOLE_DOCUMENT = "whole_document"
