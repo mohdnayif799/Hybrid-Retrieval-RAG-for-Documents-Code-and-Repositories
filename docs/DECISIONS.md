@@ -1642,3 +1642,126 @@ limit** (`RAG_SMALL_DOCS=off` disables it).
   whatever the intent rules say.
 * **Documents between 2,000 and 8,000 tokens remain untested** and go
   through retrieval.
+
+## v4 Phase 6: the holdout's second and final look
+
+### Pre-registered before any Phase 6 code or holdout result (2026-12-02)
+
+**Holdout:** 54 questions, frozen since v3 (`manifest.json`): 14 paraphrase,
+10 keyword, 9 exact identifier, 7 multi-hop, 5 unanswerable, 4
+misspelled, 3 list, 2 repository identity.
+* Its first look was PR #6 (retrieval only, `results_phase12.json`).
+* This is its **second and final look**. It is scored once and never used
+  to choose or tune anything.
+
+**Configurations compared** (both on the same exact v3 store, the same
+questions, the same judge `gemini-3.7-flash` with rubric `judge_v1`):
+
+| | Pre-v4 baseline | Final (production today) |
+|---|---|---|
+| Answer prompt | Phase 2 baseline (`e45f2e95817f`) | 2b over-refusal fix (`71d923dbc90a`) |
+| Typo correction (Phase 3) | off | on |
+| List and summary context (Phase 4) | off | on (k=5 + neighbours) |
+| Small-document mode | off | on (2,000-token limit) |
+| Multi-part modes (Phase 5b) | off | off (nothing shipped) |
+
+Both have the v3 retrieval, which shipped before v4: the candidate pool
+plus the reranker.
+
+**Caveat:** small-document mode cannot trigger here. The holdout is asked
+against the mixed 1,222-chunk store, as on dev. Its tests remain the dev
+re-test.
+
+**What is reported** (paired over the same questions; 95% paired bootstrap
+CIs, seed 20261123, 10,000 resamples):
+* **Retrieval** (sandbox, free; `evaluate` on all splits → `results.json`
+  and `RESULTS.md`):
+  * Hit@1, Hit@5, MRR@5 and Recall@20 for the production arm against
+    `baseline_v3` (pre-v3), per split and question type;
+  * holdout production against PR #6's production on the same holdout (from
+    `results_phase12.json`): the only v4 retrieval change there is typo
+    correction, since the neighbours come after the top 5.
+* **Generation** (one laptop run, both arms):
+  * correct (yes, and the score with yes 1, partial 0.5, no 0);
+  * grounded (of answers making claims);
+  * wrongly refused (answerable);
+  * unanswerable refused;
+  * each as final − baseline, with paired CIs, overall and per question
+    type, and the questions that flipped each way.
+* **Length and completeness, deterministically,** for both arms, with
+  Phase 5's rule:
+  * words per intent and per question type;
+  * flags: fact over 120 words, explain over 250, list or summary over 400,
+    explain, list or summary under 15;
+  * list items against the gold list's marked items, for the list
+    questions.
+  * The judge's `length_fit` is not used.
+* **The dev-vs-holdout gap, reported as-is,** for each headline number, in
+  both configurations:
+  * dev baseline = `dev.json`; dev final = `dev_phase4.json`;
+  * retrieval dev = `results_dev.json`.
+  * No gap is explained away.
+
+**Caveats that will be printed with the numbers.**
+* **Everything v4 chose was chosen on dev.** The typo corrector's settings,
+  the list-context configuration and the 2b prompt are all tuned on dev, so
+  dev gains are optimistic. Holdout is the honest estimate.
+* **Phase 5b's multi-part trigger and options were tuned on the same 15 dev
+  multi-part questions, and shipped nothing.** The holdout's 7 multi-hop
+  questions are reported as-is, with no claim of a v4 improvement there.
+* **The judge is an AI** (`gemini-3.7-flash`), checked against labels from
+  another AI (claude-ai): a cross-model check, not human validation.
+  * Its `correct` is known to be lenient on completeness.
+  * Its `length_fit` agreed with the cross-model check no better than
+    chance (kappa −0.07), so it is not used.
+* **The samples are small.** With 54 holdout questions (49 answerable),
+  per-type cells of 2-14 are reported, not interpreted.
+
+**The rule after the look.** **Nothing in production changes after the
+holdout look, whatever the numbers say.** No configuration, threshold or
+prompt is tuned on holdout. Any finding goes to the open items, for work
+that would need a new held-out set.
+
+**Cost.** 54 questions × 2 arms × (answer about $0.00055 + judgement about
+$0.0020) ≈ **$0.28**, plus about 10% for judge retries.
+* The run's hard cap is the **$0.32 reserve**, and the estimate is printed
+  before any call.
+* About $0.70 is left of the $2.00 plan cap after the re-test. That
+  leaves about $0.38 after Phase 6.
+* **The run saves progress:** every call is cached, so rerunning the same
+  command resumes at no cost. It commits and pushes its own results files
+  when it finishes.
+
+### Retrieval: the holdout's final look (sandbox, 2026-12-02)
+
+`benchmark/v3/results.json` and `RESULTS.md` (all splits scored once, no
+fallbacks).
+
+| Hit@5 / Hit@1 / MRR@5 / Recall@20 | Dev (113 answerable) | Holdout (49 answerable) |
+|---|---|---|
+| Production (final) | 84.1% / 57.5% / 0.670 / 90.4% | **89.8% / 53.1% / 0.684 / 89.5%** |
+| baseline_v3 (pre-v3) | 73.5% / 39.8% / 0.526 / 84.2% | 73.5% / 44.9% / 0.560 / 81.3% |
+| Production − baseline_v3 (95% CI) | Hit@5 +10.6 [+4.4, +17.7], Hit@1 +17.7 [+8.8, +26.5] | Hit@5 **+16.3 [+6.1, +28.6]**, Hit@1 +8.2 [−8.2, +24.5], MRR@5 +12.3 [+2.2, +22.7], Recall@20 +8.2 [+2.0, +16.3] |
+
+**v4's own retrieval change on holdout, against PR #6's production on the
+same 49 questions.** The only v4 change there is typo correction:
+* **Hit@5 and Recall@20 are unchanged** (no Hit@5 flips).
+* **Hit@1 −2.0 points [−6.1, 0.0], MRR@5 −1.5 [−4.6, 0.0].**
+* **Only 3 holdout top-5 lists changed, all misspelled questions:**
+  * `msp-04`'s gold moved from rank 1 to rank 4;
+  * `msp-08` and `msp-10` stayed at rank 1.
+* **On dev, the corrector took the misspelled questions from Hit@5 4/7 to
+  7/7.** On holdout, all 4 misspelled questions were already in the top 5
+  before v4, so there was nothing to recover, and one lost rank 1.
+* **Reported as-is.** By the pre-registered rule, nothing in production
+  changes after this look.
+
+**Dev-vs-holdout gaps, as-is:**
+* production Hit@5 is higher on holdout (+5.7 points);
+* Hit@1 is lower (−4.4);
+* Recall@20 is about the same.
+* Holdout multi-part questions: all parts in the top 5 for 4 of 9 (dev: 3
+  of 15). Phase 5b shipped nothing, so this is the v3 retrieval.
+* Holdout list_all chunk coverage @5: 0.75, 1.0 and 0.5 on its 3
+  questions. The neighbours come after the top 5, so @5 does not measure
+  them.

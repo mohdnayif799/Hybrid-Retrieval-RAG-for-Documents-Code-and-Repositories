@@ -278,3 +278,52 @@ def test_smalldoc_gate_fails_when_the_on_arm_is_slower_by_more_than_half_a_secon
             calls.append(_call(q, "off", 0.9, retrieval=0.3, rerank=0.1, pairs=8))
     r = S.summarise(calls, (0.30, 2.50))
     assert r["median_diff_laptop_s"] == 0.7 and not r["pass"]
+
+
+# ── v4 Phase 6 (benchmark/v3/generation/phase6.py) ───────────────────────────
+
+def test_phase6_refuses_without_the_final_look_flag():
+    from benchmark.v3.generation import phase6 as P
+
+    with pytest.raises(SystemExit, match="final-look"):
+        P.main([])
+
+
+def test_phase6_length_flags_follow_the_phase5_rule():
+    from benchmark.v3.generation import phase6 as P
+
+    assert P.length_flag("fact", 121, False) == "too_long"
+    assert P.length_flag("fact", 3, False) is None            # a fact may be one word
+    assert P.length_flag("explain", 10, False) == "too_short"
+    assert P.length_flag("list", 401, False) == "too_long"
+    assert P.length_flag("list", 5, True) is None              # refusals are not flagged
+
+
+def test_phase6_comparison_is_paired_and_lists_flips():
+    from benchmark.v3.generation import phase6 as P
+
+    def row(correct, grounded="yes", refused=False):
+        return {"verdict": {"correct": correct, "grounded": grounded,
+                            "wrongly_refused": refused, "refusal_correct": "na"}}
+    rows = {"baseline": {"a": row("no", "na", True), "b": row("yes"), "c": row("partial")},
+            "final": {"a": row("yes"), "b": row("yes"), "c": row("partial")}}
+    qtypes = {"a": "keyword", "b": "keyword", "c": "paraphrase"}
+    c = P.compare(rows, qtypes)
+    assert c["flips"]["correct_up"] == ["a"] and c["flips"]["refused_to_answered"] == ["a"]
+    assert abs(c["overall"]["correct_score"]["diff"] - 1 / 3) < 1e-9
+    assert c["by_qtype"]["keyword"]["correct_yes"] == {"baseline": 1.0, "final": 2.0}
+
+
+def test_phase6_arm_config_switches_and_restores(monkeypatch):
+    from benchmark.v3.generation import phase6 as P
+    from src import rag_chain
+
+    monkeypatch.setenv("RAG_SMALL_DOCS", "on")
+    current = rag_chain._QA_TEMPLATE
+    with P.arm_config("baseline"):
+        assert os.environ["RAG_TYPO_CORRECTION"] == "off" and os.environ["RAG_SMALL_DOCS"] == "off"
+        assert rag_chain._QA_TEMPLATE != current
+    assert rag_chain._QA_TEMPLATE == current and os.environ["RAG_SMALL_DOCS"] == "on"
+    with P.arm_config("final"):
+        assert "RAG_TYPO_CORRECTION" not in os.environ and "RAG_SMALL_DOCS" not in os.environ
+    assert P.verify_prompts()["final"] != P.verify_prompts()["baseline"]

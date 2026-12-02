@@ -762,6 +762,11 @@ questions. Not planned in detail yet.
 
 ## Phase 6: Final check
 
+**Status (2026-12-02): pre-registered** in docs/DECISIONS.md (v4 Phase 6): the
+pre-v4 baseline against the final configuration, on the 54 holdout questions;
+retrieval in the sandbox, generation in one laptop run (cap $0.32). Nothing in
+production changes after the look.
+
 * **Retrieval holdout, scored once: its second and final look** (the first was
   PR #6). It is reported against `baseline_v3` and against PR #6's production
   (`results_phase12.json`).

@@ -273,7 +273,7 @@ No test needs an API key or downloads a model, so the suite is fast and costs no
 
 ```bash
 python -m pytest tests/ -q
-# 557 passed, 58 subtests passed
+# 562 passed, 58 subtests passed
 ```
 
 | Test file | Tests run | Test functions | Covers |
@@ -281,8 +281,8 @@ python -m pytest tests/ -q
 | `test_hybrid_retrieval.py` | 50 | 50 | Tokenization (whole identifiers plus parts, stopwords kept inside identifiers), BM25 scoring and candidacy, RRF fusion and dedup, the opt-in README pin, retriever determinism |
 | `test_reranking.py` | 25 | 25 | Two-stage retrieval: min-max fusion, reranker batching and its 3 s budget, load failure, every fallback (no BM25, no reranker, reranker error or timeout, empty pool), a real 3-chunk Chroma store, log lines that never contain the question or chunk text, the startup warm-up |
 | `test_query_understanding.py` | 43 | 16 | Typo correction: misspellings of corpus words fixed; corpus words, English words and their inflections, code-like words, short words and first letters left alone; ambiguity and distance limits; the compact index against brute force; the retriever corrects only its search query and logs counts, never text; p95 under 20 ms on a 1,000-chunk store; the intent rules; the pre-registered multi-part trigger and its split |
-| `test_multi_part.py` | 7 | 7 | v4 Phase 5b: retrieval options for multi-part questions, gated by the trigger: untriggered questions unchanged, the split reranks each part within the same 20 pairs and budget, the LLM decomposer path, the wide pool's 40 pairs, the switch, and the comparison's selection rule (R1, R2, the latency gate and the 3 s rerank budget) |
-| `test_phase3_eval.py` | 22 | 16 | The Phase 3 measurement and the LLM rewrite comparison, and the Phase 4 report, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, criteria L3 and S1-S3 and the new-call guard, the small-document re-test's alternating order and latency gate, committed results without question text |
+| `test_multi_part.py` | 8 | 8 | v4 Phase 5b: retrieval options for multi-part questions, gated by the trigger: untriggered questions unchanged, the split reranks each part within the same 20 pairs and budget, the LLM decomposer path, the wide pool's 40 pairs, the switch, the comparison's selection rule (R1, R2, the latency gate and the 3 s rerank budget), and the typo-correction switch |
+| `test_phase3_eval.py` | 26 | 20 | The Phase 3 measurement and the LLM rewrite comparison, and the Phase 4 report, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, criteria L3 and S1-S3 and the new-call guard, the small-document re-test's alternating order and latency gate, Phase 6's final-look guard, length flags, paired comparison and per-arm configuration, committed results without question text |
 | `test_context_builder.py` | 13 | 13 | v4 Phase 4: pages rebuilt from overlapping chunks, neighbours on the same page (two when a list continues), the 12-chunk cap, an unchanged context when no neighbour is added, the small-document limit, the retriever's intent gate and its switch, and the resume case end to end on a real store with a fake LLM: on the shipped path a skills list spanning chunks reaches the model whole only with the list context (28 of 30 skills without it); with small-document mode on (the default), the whole document and "whole document" in the sources; the 2,000-token limit; the switch |
 | `test_repo_ingestion.py` | 47 | 22 | URL parsing and rejection, path traversal, symlink entries, archive filtering, size/count/bomb limits, repository metadata |
 | `test_citations.py` | 25 | 25 | Location formatting per source type, path-vs-basename grouping, Markdown-safe rendering, location ordering |
@@ -305,7 +305,7 @@ python -m pytest tests/ -q
 | `test_store_eviction.py` | 3 | 3 | Eviction against real ChromaDB: stops Chroma, closes its files, deletes the store, drops stale BM25 entries |
 | `test_lazy_ocr_import.py` | 1 | 1 | EasyOCR is not imported until a page actually needs OCR |
 
-"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 557 passed, with 58 subtests, from 463 test functions.
+"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 562 passed, with 58 subtests, from 468 test functions.
 
 None of the benchmark tests assert on a measured, corpus-dependent number: they exercise the scoring and configuration code against fixed synthetic fixtures, since the actual benchmark numbers in [Evaluation](#evaluation) are measurements, not invariants, and move if the corpus does.
 
@@ -398,7 +398,7 @@ Hybrid-Retrieval-RAG-for-Documents-Code-and-Repositories/
 │
 ├── scripts/                      # Browser check of the sources toggle (fake LLM; not in the suite)
 │
-├── tests/                        # 557 passed, 58 subtests — no API key required
+├── tests/                        # 562 passed, 58 subtests — no API key required
 │
 └── chroma_db_*/                  # Per-chat vector stores (auto-created, gitignored)
     chroma_eval_*/                # Evaluation stores (separate namespace)
