@@ -718,6 +718,10 @@ Phase 2 baseline. Proposed acceptance (please confirm):
 
 ---
 
+**Small-document mode re-test (2026-12-02): passed and shipped, on by default
+with a 2,000-token limit.** S1 13/13, S2 16/16, S3′ −0.094 s (laptop) / −0.299 s
+(Cloud Run estimate). Details: docs/DECISIONS.md.
+
 **Carried into Phase 5 from Phase 4.**
 * **Watch list:** `lst-01`'s answer shrank from 232 to 47 words (7 items,
   matching the gold's 7 steps). Any answer-length change must keep list

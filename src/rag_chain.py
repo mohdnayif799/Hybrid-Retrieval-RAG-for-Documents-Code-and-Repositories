@@ -229,15 +229,16 @@ def _history_to_text(chat_history: list) -> str:
     return "\n".join(lines)
 
 
-# Small-document mode is OFF by default: it failed its pre-registered
-# latency criterion (S3) in v4 Phase 4 (docs/DECISIONS.md). The code stays,
-# so it can be re-tested; RAG_SMALL_DOCS=on enables it.
+# Small-document mode is ON by default since its re-test passed on the fixed
+# harness (docs/DECISIONS.md, small-document mode re-test): chats of at most
+# context_builder.SMALL_DOC_TOKENS (2,000) tokens get whole documents.
+# RAG_SMALL_DOCS=off disables it.
 _SMALL_DOCS_ENV_SWITCH = "RAG_SMALL_DOCS"
 
 
 def small_documents_enabled() -> bool:
-    return os.environ.get(_SMALL_DOCS_ENV_SWITCH, "off").strip().lower() in {
-        "on", "1", "true", "yes"}
+    return os.environ.get(_SMALL_DOCS_ENV_SWITCH, "on").strip().lower() not in {
+        "off", "0", "false", "no"}
 
 
 @functools.lru_cache(maxsize=16)
@@ -299,7 +300,7 @@ def build_rag_chain(gemini_api_key: str, model_name: str, chroma_dir: str | None
     has_documents = chroma_dir is not None
 
     retriever = None
-    # Small-document mode (v4 Phase 4; off unless RAG_SMALL_DOCS=on): a chat
+    # Small-document mode (on by default; RAG_SMALL_DOCS=off disables it): a chat
     # whose documents total at most SMALL_DOC_TOKENS skips retrieval, and the
     # model reads every document whole, in order.
     whole_pages = load_small_document_pages(chroma_dir) if has_documents else None

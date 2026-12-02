@@ -1609,3 +1609,36 @@ whole-document context are byte-identical to Phase 4's.
 * **Dry run of this exact situation:** the first attempt dropped, the same
   offset was refused, `--sample-offset 10` dropped again partway, and the
   same command resumed. It finished at $0.070 in all, under the cap.
+
+**Results (laptop, 2026-12-02; `results/smalldoc_retest_dev.json`).** All
+criteria pass.
+
+| Criterion | Result |
+|---|---|
+| S1 (Phase 4 verdicts) | **PASS.** 13/13 correct, grounded 100% |
+| S2 (Phase 4 verdicts) | **PASS.** 16/16 refused |
+| S3′ | **PASS.** Median on − off: **−0.094 s** on the laptop, **−0.299 s** on the Cloud Run estimate (gate: the larger, −0.094 s, at most 0.5 s) |
+| Guard | **PASS.** 78 timed calls; re-test spend **$0.063** in all, both attempts included, under the $0.08 cap |
+
+| Medians over the 13 questions | On (whole document) | Off (retrieval) |
+|---|---|---|
+| Pipeline time, laptop | 0.657 s | 0.797 s |
+| Pipeline time, Cloud Run estimate | 0.657 s | 1.002 s |
+| Model time | 0.656 s | 0.625 s |
+| Prompt tokens | 777 | 783 |
+| Answer cost | $0.000351 | $0.000382 |
+
+* **On was faster in 80% of the paired repeats.** The laptop reranked at
+  28.8 ms per pair.
+
+**Decision: small-document mode ships, on by default, with the 2,000-token
+limit** (`RAG_SMALL_DOCS=off` disables it).
+* **The speed gain is small, and it comes from skipping retrieval.** Model
+  time is about the same (0.66 s vs 0.63 s). Prompt tokens are nearly
+  equal (777 vs 783), because the test documents are tiny: the whole PDF
+  or .txt is about the size of 4-5 retrieved chunks.
+* **The main value is that small files go to the model whole.** A list or
+  summary question about a one-page resume or note sees everything,
+  whatever the intent rules say.
+* **Documents between 2,000 and 8,000 tokens remain untested** and go
+  through retrieval.

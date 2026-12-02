@@ -199,7 +199,7 @@ def resume_store(tmp_path, monkeypatch):
 
 
 def test_a_list_question_on_a_resume_sees_the_whole_document(resume_store, monkeypatch, capsys):
-    """Small-document mode (off by default since it failed S3; opted in here)."""
+    """Small-document mode (on by default since its re-test passed)."""
     from src import rag_chain
     from src.citations import build_inline_citations
 
@@ -231,13 +231,19 @@ def test_a_list_question_on_a_resume_sees_the_whole_document(resume_store, monke
     assert "mode=whole_document" in err and "Python" not in err  # logs carry no text
 
 
-def test_small_document_mode_is_off_by_default(resume_store, monkeypatch):
+def test_small_document_mode_is_on_by_default_and_can_be_switched_off(resume_store, monkeypatch):
     from src import rag_chain
 
     monkeypatch.delenv("RAG_SMALL_DOCS", raising=False)
-    assert rag_chain.load_small_document_pages(resume_store) is None
-    monkeypatch.setenv("RAG_SMALL_DOCS", "on")
     assert rag_chain.load_small_document_pages(resume_store) is not None
+    monkeypatch.setenv("RAG_SMALL_DOCS", "off")
+    assert rag_chain.load_small_document_pages(resume_store) is None
+
+
+def test_the_small_document_limit_is_2000_tokens():
+    assert C.SMALL_DOC_TOKENS == 2000
+    just_over = chunk_documents([page("word " * 1700)])          # about 2,125 tokens
+    assert C.small_document_pages(just_over) is None
 
 
 # A resume whose skills list is long enough to run across several chunks:
@@ -294,7 +300,7 @@ def test_with_small_document_mode_off_the_resume_list_comes_through_list_context
     """The original bug, on the shipped path: a list question about a resume
     whose list spans chunks, answered from retrieval. The list context
     (intent list -> neighbours) brings every skill; the plain top 5 does not."""
-    monkeypatch.delenv("RAG_SMALL_DOCS", raising=False)
+    monkeypatch.setenv("RAG_SMALL_DOCS", "off")       # this test is about the retrieval path
 
     monkeypatch.setenv("RAG_LIST_CONTEXT", "off")
     plain_prompt, _ = _ask(long_resume_store, "list all the skills")
