@@ -1642,3 +1642,92 @@ limit** (`RAG_SMALL_DOCS=off` disables it).
   whatever the intent rules say.
 * **Documents between 2,000 and 8,000 tokens remain untested** and go
   through retrieval.
+
+## v4 Phase 6: the holdout's second and final look
+
+### Pre-registered before any Phase 6 code or holdout result (2026-12-02)
+
+**Holdout:** 54 questions, frozen since v3 (`manifest.json`): 14 paraphrase,
+10 keyword, 9 exact identifier, 7 multi-hop, 5 unanswerable, 4
+misspelled, 3 list, 2 repository identity.
+* Its first look was PR #6 (retrieval only, `results_phase12.json`).
+* This is its **second and final look**. It is scored once and never used
+  to choose or tune anything.
+
+**Configurations compared** (both on the same exact v3 store, the same
+questions, the same judge `gemini-3.7-flash` with rubric `judge_v1`):
+
+| | Pre-v4 baseline | Final (production today) |
+|---|---|---|
+| Answer prompt | Phase 2 baseline (`e45f2e95817f`) | 2b over-refusal fix (`71d923dbc90a`) |
+| Typo correction (Phase 3) | off | on |
+| List and summary context (Phase 4) | off | on (k=5 + neighbours) |
+| Small-document mode | off | on (2,000-token limit) |
+| Multi-part modes (Phase 5b) | off | off (nothing shipped) |
+
+Both have the v3 retrieval, which shipped before v4: the candidate pool
+plus the reranker.
+
+**Caveat:** small-document mode cannot trigger here. The holdout is asked
+against the mixed 1,222-chunk store, as on dev. Its tests remain the dev
+re-test.
+
+**What is reported** (paired over the same questions; 95% paired bootstrap
+CIs, seed 20261123, 10,000 resamples):
+* **Retrieval** (sandbox, free; `evaluate` on all splits → `results.json`
+  and `RESULTS.md`):
+  * Hit@1, Hit@5, MRR@5 and Recall@20 for the production arm against
+    `baseline_v3` (pre-v3), per split and question type;
+  * holdout production against PR #6's production on the same holdout (from
+    `results_phase12.json`): the only v4 retrieval change there is typo
+    correction, since the neighbours come after the top 5.
+* **Generation** (one laptop run, both arms):
+  * correct (yes, and the score with yes 1, partial 0.5, no 0);
+  * grounded (of answers making claims);
+  * wrongly refused (answerable);
+  * unanswerable refused;
+  * each as final − baseline, with paired CIs, overall and per question
+    type, and the questions that flipped each way.
+* **Length and completeness, deterministically,** for both arms, with
+  Phase 5's rule:
+  * words per intent and per question type;
+  * flags: fact over 120 words, explain over 250, list or summary over 400,
+    explain, list or summary under 15;
+  * list items against the gold list's marked items, for the list
+    questions.
+  * The judge's `length_fit` is not used.
+* **The dev-vs-holdout gap, reported as-is,** for each headline number, in
+  both configurations:
+  * dev baseline = `dev.json`; dev final = `dev_phase4.json`;
+  * retrieval dev = `results_dev.json`.
+  * No gap is explained away.
+
+**Caveats that will be printed with the numbers.**
+* **Everything v4 chose was chosen on dev.** The typo corrector's settings,
+  the list-context configuration and the 2b prompt are all tuned on dev, so
+  dev gains are optimistic. Holdout is the honest estimate.
+* **Phase 5b's multi-part trigger and options were tuned on the same 15 dev
+  multi-part questions, and shipped nothing.** The holdout's 7 multi-hop
+  questions are reported as-is, with no claim of a v4 improvement there.
+* **The judge is an AI** (`gemini-3.7-flash`), checked against labels from
+  another AI (claude-ai): a cross-model check, not human validation.
+  * Its `correct` is known to be lenient on completeness.
+  * Its `length_fit` agreed with the cross-model check no better than
+    chance (kappa −0.07), so it is not used.
+* **The samples are small.** With 54 holdout questions (49 answerable),
+  per-type cells of 2-14 are reported, not interpreted.
+
+**The rule after the look.** **Nothing in production changes after the
+holdout look, whatever the numbers say.** No configuration, threshold or
+prompt is tuned on holdout. Any finding goes to the open items, for work
+that would need a new held-out set.
+
+**Cost.** 54 questions × 2 arms × (answer about $0.00055 + judgement about
+$0.0020) ≈ **$0.28**, plus about 10% for judge retries.
+* The run's hard cap is the **$0.32 reserve**, and the estimate is printed
+  before any call.
+* About $0.70 is left of the $2.00 plan cap after the re-test. That
+  leaves about $0.38 after Phase 6.
+* **The run saves progress:** every call is cached, so rerunning the same
+  command resumes at no cost. It commits and pushes its own results files
+  when it finishes.
