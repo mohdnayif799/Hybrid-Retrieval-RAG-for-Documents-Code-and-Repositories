@@ -5,7 +5,8 @@ app.py with a fake Gemini client and a fake RAG chain, for browser checks.
 
 Nothing reaches the network or a real model. Each question is answered with
 one chunk from a file named after the question, so every answer has its own,
-distinguishable sources. Used by scripts/ui_sources_check.js; not part of the
+distinguishable sources. Every answer and chunk also holds markdown images from
+images.example, which the page must never request. Used by scripts/ui_sources_check.js; not part of the
 test suite and never deployed.
 """
 
@@ -41,9 +42,11 @@ class _FakeChain:
     def invoke(self, inputs):
         word = inputs["input"].strip(" ?").split()[-1].lower()
         name = f"{word}.txt"
-        doc = Document(page_content=f"Everything the documents say about {word}.",
+        image = f"![pixel](https://images.example/{word}"
+        doc = Document(page_content=f"Everything the documents say about {word}. {image}-chunk.png)",
                        metadata={"source": name, "source_type": "upload", "start_index": 0})
-        return {"answer": f"An answer about **{word}**, citing {name}.", "context": [doc]}
+        return {"answer": f"An answer about **{word}**, citing {name}. {image}.png) ![ref]\n\n"
+                          f"[ref]: https://images.example/{word}-ref.png", "context": [doc]}
 
 
 genai.Client = _FakeClient

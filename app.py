@@ -16,6 +16,7 @@ from src.vector_store import (
     get_store_stats,
     store_exists,
 )
+from src.answer_display import without_images
 from src.rag_chain import build_rag_chain
 from src.example_repo import EXAMPLE_REPO, EXAMPLE_REPO_URL, load_example_repository
 from src.query_log import CallCounter, is_quota_error, log_query, redact
@@ -297,12 +298,12 @@ def _render_source_chunks(source_docs) -> None:
         location = format_location(doc, i)
         if whole and os.path.splitext(sf)[1].lower() not in {".pdf", ".pptx"}:
             location = WHOLE_DOCUMENT_LABEL
-        st.markdown(
+        st.markdown(without_images(
             f"**{'Document' if whole else 'Chunk'} {i}** — `{format_reference(doc, i)}` "
             f"· {doc_type_label(sf, stype)} · **{location}**"
             f"{retrieval_badge(doc)}"
-        )
-        st.caption(doc.page_content[:500] + "…")
+        ))
+        st.caption(without_images(doc.page_content[:500] + "…"))
         st.divider()
 
 
@@ -849,7 +850,7 @@ for idx, msg in enumerate(active_chat["messages"]):
         # CSS would mean targeting Streamlit's internal test IDs, which change
         # between releases. A container gives the same grouping with no chrome.
         with st.container():
-            st.markdown(msg["content"])
+            st.markdown(without_images(msg["content"]))
             # .get() so messages stored before sources were persisted, and
             # error messages (which carry none), still replay cleanly.
             # Only the latest answer's sources are shown in full; each earlier
@@ -923,7 +924,7 @@ if user_question:
                         increment_query_count(user_gemini_key)
                         _show_demo_counter(demo_counter, user_gemini_key)
 
-                st.markdown(answer)
+                st.markdown(without_images(answer))
 
                 _render_sources(source_docs)
 

@@ -7,7 +7,8 @@
 // visitor sees:
 //   * only the latest answer shows "Sources:" in full;
 //   * each earlier answer has a closed "Sources" expander with its own file;
-//   * opening one shows that answer's citation and chunk, and no other's.
+//   * opening one shows that answer's citation and chunk, and no other's;
+//   * markdown images in answers and chunks are never requested.
 // Screenshots go to outDir (default .ui-check/). Not part of the test suite.
 
 const { spawn } = require("child_process");
@@ -71,6 +72,11 @@ function assert(cond, msg) {
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1280, height: 1600 },
                                          deviceScaleFactor: 2 });
+    const images = [];
+    await page.route("https://images.example/**", (route) => {
+      images.push(route.request().url());
+      return route.abort();
+    });
     await page.goto(url);
     const chat = page.getByTestId("stChatInputTextArea");
     await chat.waitFor({ timeout: 120000 });
@@ -116,6 +122,10 @@ function assert(cond, msg) {
     assert(secondOpen === null, "opening one expander leaves the other closed");
     await page.waitForTimeout(1000);                // let the expander finish opening
     await page.screenshot({ path: path.join(OUT, "2-earlier-opened.png"), fullPage: true });
+
+    await page.getByText("Source Chunks Used").click();
+    await page.waitForTimeout(1500);
+    assert(images.length === 0, `no image is requested (got ${images.join(", ")})`);
 
     console.log(`OK: sources toggle behaves as specified; screenshots in ${OUT}`);
   } finally {
