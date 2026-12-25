@@ -214,7 +214,7 @@ def test_a_list_question_on_a_resume_sees_the_whole_document(resume_store, monke
     class Reply:
         text = "Python and SQL; Kubernetes and Terraform; Airflow; technical writing."
 
-    def fake_llm(prompt):
+    def fake_llm(prompt, system=None):
         prompts.append(prompt)
         return Reply()
 
@@ -286,7 +286,7 @@ def _ask(chroma_dir, question):
     class Reply:
         text = "The skills are listed above."
 
-    def fake_llm(prompt):
+    def fake_llm(prompt, system=None):
         prompts.append(prompt)
         return Reply()
 

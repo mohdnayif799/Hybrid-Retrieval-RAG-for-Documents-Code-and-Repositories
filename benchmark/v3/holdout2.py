@@ -3,8 +3,8 @@ The second holdout (holdout2.yaml): 44 questions written after v4 closed,
 because v4 Phase 6 used up the first one.
 
 AI-written, not human validated: questions, gold spans and labels come from an
-AI. Never tune on it. It is scored once, by
-benchmark/v3/generation/final_v5.py, which needs --final-look.
+AI. Never tune on it. It was scored once, on 2026-12-25, by
+benchmark/v3/generation/final_v6.py, and is used up.
 
     python -m benchmark.v3.holdout2 --verify [--archive PATH]
 

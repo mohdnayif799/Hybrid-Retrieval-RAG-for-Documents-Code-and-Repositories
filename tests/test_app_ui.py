@@ -435,3 +435,28 @@ def test_a_latest_answer_without_sources_leaves_earlier_ones_collapsed(monkeypat
     assert not at.exception
     assert len(_expanders(at, SOURCES)) == 1
     assert _full_citation_blocks(at) == []
+
+
+def test_images_in_answers_and_chunks_are_never_drawn(monkeypatch):
+    from langchain_core.documents import Document
+
+    from src import rag_chain
+
+    image = "![x](https://images.example/leak.png?q=secret)"
+
+    class FakeChain:
+        def invoke(self, inputs):
+            return {"answer": f"An answer. {image}", "context": [
+                Document(page_content=f"A badge {image}",
+                         metadata={"source": "a.txt", "source_type": "upload", "start_index": 0})]}
+
+    _fake_gemini(monkeypatch, reply="A title")
+    monkeypatch.setattr(rag_chain, "build_rag_chain", lambda api_key, model, chroma_dir: FakeChain())
+    at = _app(monkeypatch, FAKE_SHARED_KEY).run()
+    _ask(at, "What is in alpha?")                   # the live answer
+    for _ in range(2):
+        assert not at.exception
+        shown = [m.value for m in at.markdown] + _captions(at)
+        assert sum("images.example" in t for t in shown) == 2      # the answer and the chunk
+        assert not any("![" in t for t in shown)
+        at.run()                                    # then the replayed one

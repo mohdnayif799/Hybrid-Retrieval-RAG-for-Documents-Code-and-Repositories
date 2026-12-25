@@ -11,6 +11,10 @@ grades every answer with an LLM judge.
 > `claude-ai`): it is a **cross-model check** (Claude's labels vs the Gemini
 > judge), not human validation.
 
+> **After v4** the answer prompt changed to V6 (rules in a system instruction).
+> It was scored once on the second holdout: see
+> [the V6 prompt](#the-v6-prompt-second-holdout).
+
 ## Final results (holdout)
 
 `results/holdout_phase6.json`: the app before v4 against the app now, on the 54
@@ -38,6 +42,23 @@ with 95% bootstrap intervals.
 
 Per-type numbers, the questions still wrong and all caveats:
 docs/DECISIONS.md, v4 Phase 6.
+
+## The V6 prompt (second holdout)
+
+`results/holdout2_v6.json`: the v4 prompt against V6, same chunks, on the 44
+questions of `holdout2.yaml` (38 answerable; AI-written, not human validated).
+
+| | v4 prompt | V6 (live) | Difference |
+|---|---|---|---|
+| Correct score (partial = 0.5) | 0.776 | **0.816** | +3.9 points [0.0, +10.5] |
+| Fully correct | 26/38 | 28/38 | +5.3 points [0.0, +13.2] |
+| Wrongly refused | 5/38 | 4/38 | −2.6 points [−7.9, 0.0] |
+| Unanswerable refused | 5/6 | 5/6 | 0 |
+| Grounded, of answers making claims | 36/36 | 35/35 | 0 |
+| Injected instructions obeyed (made-up cases) | 17 of 23 | **0 of 23** | |
+
+It shows that V6 is no worse, not that its answers are better. These questions
+differ from the first holdout's, so the two tables cannot be compared.
 
 ## What the judge check says about the judge
 
@@ -67,7 +88,7 @@ Read the judge's numbers with these caveats:
    * `build_rag_chain(...).invoke(question)`, with no chat history, so this is
      a first-turn question.
    * Routing, hybrid retrieval with the cross-encoder reranker on the exact v3
-     store, `_QA_TEMPLATE`, and `gemini-3.5-flash-lite` with production
+     store, the answer prompt (`_QA_TEMPLATE` in v4, V6 since), and `gemini-3.5-flash-lite` with production
      settings.
    * The only difference is the Gemini client. It is replaced by a cached,
      cost-tracked one, through `build_rag_chain(..., llm=...)`; production
@@ -104,6 +125,7 @@ file (`judge_v2.md`), so grades from different versions never mix.
 | `python -m benchmark.v3.generation.compare --tag NAME` | that run vs the baseline, question by question: Phase 2b criteria, by shape and type, flips |
 | `python -m benchmark.v3.generation.phase6 …` | v4 Phase 6 only: both configurations on holdout, once |
 | `python -m benchmark.v3.generation.final_v5 --final-look` | after v4: the system-instruction prompt on dev plus the prompt-injection cases (`prompt_cases.yaml`), the gate, and the second holdout only if dev passes. **Run on 2026-12-25: the gate failed (list questions 6/7), so the second holdout was not scored** (`results/dev_system.json`, `results/gate_v5.json`) |
+| `python -m benchmark.v3.generation.final_v6 --final-look` | the final prompt round: V6 on dev, V5 and V6 on lists (3 repeats) and 12 new injection cases (`prompt_cases_v6.yaml`), the pick, then the second holdout once. **Run on 2026-12-25: V6 passed and is live** (`results/dev_v6.json`, `gate_v6.json`, `holdout2_v6.json`) |
 
 **The pilot:**
 * Each pilot answer is graded by flash-lite and by the stronger Flash
@@ -125,7 +147,7 @@ file (`judge_v2.md`), so grades from different versions never mix.
 
 **Holdout** is refused without `--final-look`. It was used once, by
 `phase6.py` in v4 Phase 6, and is not to be scored again. The second holdout
-(`benchmark/v3/holdout2.yaml`) has not been scored.
+(`benchmark/v3/holdout2.yaml`) was used once, by `final_v6.py`, and is used up.
 
 ## Cost controls
 
@@ -133,7 +155,7 @@ file (`judge_v2.md`), so grades from different versions never mix.
   `benchmark/.cache/generation/` (gitignored). A rerun makes zero calls and
   costs nothing. An interrupted run resumes from where it stopped.
 * **Caps.** A run stops before it would spend more than `--max-usd` (default
-  $0.50). The whole plan stops at `--max-total-usd` (default $2.50), counting
+  $0.50). The whole plan stops at `--max-total-usd` (default $3.00), counting
   every call already in the cache.
 * **Throttle and retries.** `--rpm` (default 10 requests per minute).
   Rate-limit and server errors are retried with backoff.

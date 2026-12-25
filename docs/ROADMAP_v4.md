@@ -864,15 +864,18 @@ These override the phase descriptions above where they differ.
 [dm]: https://deepmind.google/models/gemini/flash-lite/
 [gc]: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite
 
-## After v4 (2026-12-25): two features tried, neither switched on
+## After v4 (2026-12-25)
 
-Criteria and numbers: DECISIONS.md, "After v4".
+Criteria and numbers: DECISIONS.md, "After v4" and "Final prompt round (V6)".
 
 | Feature | Dev result | Status |
 |---|---|---|
 | **Definition lookup** for multi-part questions | 4/15 complete, needed 6/15 | **Off.** Even with every definition one hop away added, 4/15 |
-| **System-instruction prompt** | Correct 83 → 91 of 113, injections obeyed 7 → 1 of 11, but list questions 7/7 → 6/7, needed 7/7 | **Off.** Failed one of five rules |
+| **System-instruction prompt, V5** | Correct 83 → 91 of 113, injections obeyed 7 → 1 of 11, but list questions 7/7 → 6/7, needed 7/7 | **Off.** Failed one of five rules |
+| **System-instruction prompt, V6** | Correct 83 → 93 of 113, lists no worse, new injections obeyed 10 → 0 of 12 | **On.** Second holdout: correct score +3.9 points [0.0, +10.5], refusals and grounding no worse |
+| **Images in answers** | They loaded from the internet | **Blocked** in answers and source previews |
 
 * A **second holdout** (44 questions, 24 multi-part, AI-written, not human
-  validated) is frozen. Nothing passed on dev, so it has not been scored.
-* All evaluation has cost about $1.83 of the $2.50 cap.
+  validated) was scored once, for V6. It is used up.
+* All evaluation has cost about $2.58 of the $3.00 cap.
+* This was the last prompt round.

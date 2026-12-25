@@ -65,7 +65,7 @@ ANSWER_MODEL = "gemini-3.5-flash-lite"          # production default (Dockerfile
 LITE_JUDGE = "gemini-3.5-flash-lite"
 STRONG_JUDGES = ("gemini-3.7-flash", "gemini-3.5-flash")   # first one the key can use
 STRONG_JUDGE_LIMIT_USD = 1.50
-MAX_TOTAL_USD = 2.50                     # all eval spend, v4 included (v4's own cap was $2.00)
+MAX_TOTAL_USD = 3.00                     # all eval spend, v4 included (v4's own cap was $2.00)
 
 PILOT_QTYPES = ("exact_identifier", "paraphrase", "list_all", "multi_hop", "unanswerable",
                 "keyword", "misspelled", "repo_identity")
@@ -469,8 +469,8 @@ def answer_prompt_hash() -> str:
     import hashlib
 
     from src import rag_chain
-    answer = (f"{rag_chain._QA_SYSTEM_INSTRUCTION}\0{rag_chain._QA_USER_TEMPLATE}"
-              if rag_chain.system_prompt_enabled() else rag_chain._QA_TEMPLATE)
+    version = rag_chain.system_prompt_version()
+    answer = "\0".join(rag_chain._SYSTEM_PROMPTS[version]) if version else rag_chain._QA_TEMPLATE
     blob = (f"{answer}\0{rag_chain._CONVERSATIONAL_SYSTEM_PROMPT}"
             f"\0{rag_chain._CONTEXTUALIZE_TEMPLATE}")
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
