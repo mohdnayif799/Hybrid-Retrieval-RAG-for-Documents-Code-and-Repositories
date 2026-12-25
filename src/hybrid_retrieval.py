@@ -838,6 +838,8 @@ def build_hybrid_retriever(chroma_dir: str) -> HybridRetriever:
         list_context = {"list_k": FINAL_K, "list_neighbours": False}
     if os.environ.get(_MULTI_PART_ENV_SWITCH, "on").strip().lower() in {"off", "0", "false", "no"}:
         list_context["multi_part_mode"] = "off"
+    if os.environ.get("RAG_TYPO_CORRECTION", "on").strip().lower() in {"off", "0", "false", "no"}:
+        list_context["correct_typos"] = False        # v4 Phase 3 off (Phase 6's baseline arm)
     return HybridRetriever(vector_store=store, bm25_index=bm25_index,
                            reranker=get_reranker(), corpus_size=chunk_count, **list_context)
 

@@ -3,14 +3,36 @@
 v3 measures **the retrieval path the app actually runs**, against **span-level
 ground truth**, **deterministically**, with **paired confidence intervals**. It
 replaces `evaluate_retrieval.py` (v1/v2) as the baseline for retrieval changes.
-No Gemini call is made: retrieval happens before generation.
+No Gemini call is made here: retrieval happens before generation.
 
-> **Status: Phase 1+2 scored.** The query set was reviewed and frozen
-> (`manifest.json`, 127 dev / 54 holdout) before anything was scored. The
-> Phase-0 baseline is in [RESULTS_phase0.md](RESULTS_phase0.md). The current
-> pipeline (candidate pool + reranker) against that baseline is in
-> [RESULTS_phase12.md](RESULTS_phase12.md); configuration was chosen on dev, and holdout was
-> scored once. Why each choice was made: [docs/DECISIONS.md](../../docs/DECISIONS.md).
+> **Status: finished. The holdout is used up.** The query set was reviewed
+> and frozen (`manifest.json`, 127 dev / 54 holdout) before anything was
+> scored. Every choice was made on dev. Holdout was looked at twice: after
+> Phase 1+2 ([RESULTS_phase12.md](RESULTS_phase12.md)) and, finally, at the
+> end of v4 ([RESULTS.md](RESULTS.md)). Further tuning needs a new held-out
+> set. Why each choice was made: [docs/DECISIONS.md](../../docs/DECISIONS.md).
+
+## Final results
+
+Production against `baseline_v3`, the pipeline before the candidate pool and
+the reranker; differences are paired, in points, with 95% bootstrap intervals.
+
+| | Dev (113) | Dev difference | Holdout (49) | Holdout difference | Holdout − dev |
+|---|---|---|---|---|---|
+| Hit@5 | 84.1% | +10.6 [+4.4, +17.7] | **89.8%** | +16.3 [+6.1, +28.6] | +5.7 |
+| Hit@1 | 57.5% | +17.7 [+8.8, +26.5] | **53.1%** | +8.2 [−8.2, +24.5] | −4.4 |
+| MRR@5 | 0.670 | +14.4 [+7.8, +21.1] | **0.684** | +12.3 [+2.2, +22.7] | +1.4 |
+| Recall@20 | 90.4% | +6.2 [+1.8, +11.1] | **89.5%** | +8.2 [+2.0, +16.3] | −0.9 |
+
+* The Hit@1 gain on holdout is not conclusive: its interval includes 0.
+* v4's typo correction, against the production of the first look, left
+  holdout Hit@5 and Recall@20 unchanged and lost one rank 1 (Hit@1 −2.0
+  [−6.1, 0.0]).
+* Multi-part questions stay weak: all parts in the top 5 for 4 of 9 on
+  holdout and 3 of 15 on dev.
+
+The answers are scored separately, by an AI judge:
+[generation/README.md](generation/README.md).
 
 ## Why v3
 
@@ -31,9 +53,9 @@ its "no significant difference" result uninformative:
 | `queries.yaml` | The frozen query set: v2's 93 queries plus 88 new ones (review edits recorded in each query's notes) |
 | `split.json`, `manifest.json` | The stratified 70/30 dev/holdout split and the SHA-256 freeze manifest |
 | `REVIEW.md` | Generated review sheet: every new query and every new label, with the exact text each span covers |
-| `results_dev.json` | The current pipeline on the dev split only: what the freshness test checks from v4 Phase 3 until Phase 6 |
+| `results_dev.json` | The current pipeline on the dev split only: what the freshness test checks since v4 Phase 3 |
 | `results_phase12.json`, `RESULTS_phase12.md` | Phase 1+2 against the baseline, dev and holdout (holdout's first look), kept unchanged |
-| `results.json`, `RESULTS.md` | Written again only by v4 Phase 6 (holdout's second and final look) |
+| `results.json`, `RESULTS.md` | v4 Phase 6: the final pipeline on dev and holdout (holdout's second and final look) |
 | `results_phase0.json`, `RESULTS_phase0.md` | The Phase-0 baseline, kept unchanged |
 | `baseline_v3.py` | Frozen copy of the pre-Phase-1 retriever (the `baseline_v3` arm) |
 | `corpus.py` | Loads the v2 corpus through the real ingestion and chunking code; verifies the repository by a content digest |
@@ -47,6 +69,9 @@ its "no significant difference" result uninformative:
 | `typo_variants.py`, `typo_set.json`, `typo_freeze.json` | v4 Phase 3: the frozen synthetic typo set (one seeded misspelling per answerable dev question, 98 variants) and its SHA-256 freeze |
 | `intent_labels.yaml` | v4 Phase 3: intent labels for the 127 dev questions (labeler claude-ai, an AI; written before the rules) |
 | `query_eval.py`, `results_phase3.json` | v4 Phase 3: the typo corrector and intent rules measured on dev (`python -m benchmark.v3.query_eval --store chroma_bench_v3_gen`) |
+| `list_sweep.py`, `results_phase4_sweep.json` | v4 Phase 4: context options for list and summary questions, on dev |
+| `multipart_compare.py`, `results_phase5b_compare.json`, `results_phase5b_compare_laptop.json` | v4 Phase 5b: options for multi-part questions, on dev; none shipped |
+| `generation/` | The answers: harness, judge and results ([README](generation/README.md)) |
 
 ## Ground truth
 
@@ -124,8 +149,9 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
    confirm a change once, not to choose between variants. Phase 1+2 followed
    this: Part A experiments were dev-only, and holdout was scored once, in the
    run behind RESULTS_phase12.md. From v4 Phase 3 until Phase 6, retrieval
-   changes are measured with `--split dev` only (results_dev.json); holdout's
-   second and final look is Phase 6.
+   changes were measured with `--split dev` only (results_dev.json). **Holdout
+   had its second and final look in Phase 6 and is used up:** new tuning needs
+   a new held-out set.
 3. **Multi-turn query rewriting is not covered.** After the first message of a
    chat, production does not retrieve with the user's words. `src/rag_chain.py`
    first asks Gemini to rewrite the follow-up into a standalone query, and
@@ -147,15 +173,20 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
    4 misspelled code queries were at Hit@1 on dev (`msp-02` and `msp-06` not
    retrieved at all). The deterministic typo corrector (`src/query_understanding.py`)
    takes the 7 real misspelled dev questions from Hit@5 4/7 to 7/7 and Hit@1
-   2/7 to 5/7 (`msp-06` reaches rank 2). Holdout's misspelled questions are
-   scored only in v4 Phase 6. Details: docs/DECISIONS.md, v4 Phase 3.
+   2/7 to 5/7 (`msp-06` reaches rank 2). **No gain on holdout:** its 4
+   misspelled questions were already in the top 5, and one (`msp-04`) fell
+   from rank 1 to rank 4. Not changed after the final look. Details: docs/DECISIONS.md, v4 Phase 3.
 7. **Code multi-hop.** Dev Hit@5 63.6% (baseline 45.5%), but all-parts@5 for
    multi-part queries is still 20% on dev: the top 5 rarely holds every piece of
-   a multi-part answer.
+   a multi-part answer. Holdout: 4 of 9. **Still open:** none of v4 Phase 5b's
+   options shipped. The best one reached 4 of 15 on dev and failed the latency
+   gate, so it needs a faster reranker or more CPU.
 8. **list_all coverage.** On dev, the top 5 holds 69.0% of a list's chunks
    (baseline 50.0%); the top 20 holds 90.5%. Long lists span more chunks than
-   the prompt takes; this needs more chunks for list questions, or neighbour
-   expansion around a retrieved list chunk.
+   the prompt takes; v4 Phase 4 shipped neighbour expansion, which
+   raised the share of a list's chunks in the context from 69.1% to 88.1% on
+   dev. **Still open:** the intent rules catch 10 of 23 list questions on dev
+   and neither summary question, so the others keep the plain top 5.
 9. **Refusal threshold, not wired in.** The reranker's top-1 score separates
    unanswerable from answerable questions better than cosine (AUROC 0.886 vs
    0.771 on dev; 0.935 vs 0.796 on holdout). A threshold of about -7.5 keeps
@@ -187,4 +218,8 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
       fingerprint fix: `eid-01`, the first question, took 3,813 ms and fell
       back (gold still at rank 1, so no score changed). An immediate re-run
       had no fallbacks, and that run is the committed `results_dev.json`.
-
+13. **Small-document mode between 2,000 and 8,000 tokens.** Only documents up
+    to about 1,700 tokens were tested, so the limit is 2,000. Raising it needs
+    a test on longer documents.
+14. **The answer judge is not validated by people.** It was cross-checked by
+    another AI on 20 dev questions ([generation/README.md](generation/README.md)).

@@ -4,13 +4,40 @@ The v3 benchmark scores the chunks retrieval returns. This harness scores the
 **answers**. It runs the production chain on the frozen v3 questions, then
 grades every answer with an LLM judge.
 
-> **Status:** the pilot (`results/pilot_dev.json`) chose `gemini-3.7-flash` as
-> the judge. The dev baseline is `results/dev.json`. Phase 2b compared three
-> answer-prompt wordings (`dev_refusal*.json`, `compare_dev_*.json`) and
-> shipped the first one ("refusal"); see docs/DECISIONS.md. The
-> 20-question judge check was labelled by Claude (an AI, labeler `claude-ai`):
-> it is a **cross-model check** (Claude's labels vs the Gemini judge), not
-> human validation.
+> **Status: finished** (v4 Phase 6, holdout's final look). The pilot
+> (`results/pilot_dev.json`) chose `gemini-3.7-flash` as the judge. Prompts and
+> features were chosen on dev; the holdout run came last and changed nothing.
+> The 20-question judge check was labelled by Claude (an AI, labeler
+> `claude-ai`): it is a **cross-model check** (Claude's labels vs the Gemini
+> judge), not human validation.
+
+## Final results (holdout)
+
+`results/holdout_phase6.json`: the app before v4 against the app now, on the 54
+frozen holdout questions (49 answerable), scored once. Differences are paired,
+with 95% bootstrap intervals.
+
+| | Before v4 | Now | Difference | Dev: before → now | Holdout − dev, now |
+|---|---|---|---|---|---|
+| Fully correct | 65.3% (32/49) | **79.6% (39/49)** | +14.3 points [+6.1, +24.5] | 63.7% → 73.5% | +6.1 |
+| Correct score (partial = 0.5) | 0.684 | **0.847** | +0.163 [+0.071, +0.265] | 0.690 → 0.801 | +0.046 |
+| Wrongly refused | 26.5% (13/49) | **8.2% (4/49)** | −18.4 points [−30.6, −8.2] | 23.0% → 9.7% | −1.6 |
+| Grounded, of answers making claims | 36/36 | 45/45 | 0 | 86/87 → 102/102 | 0 |
+| Unanswerable refused | 5/5 | 5/5 | 0 | 14/14 → 14/14 | 0 |
+
+* **Flips:** 10 answers improved, none got worse; 9 of the 10 had been refused.
+* **Multi-part questions did not improve:** 4 of 9 fully correct before and
+  after. On dev they went from 3 to 2 of 15.
+* **Length, computed in code:** median 48 → 55 words (48 → 51.5 on the 36
+  questions both versions answered). One answer in each version broke the
+  length rule: the same fact question, too long. None was too short.
+* **List questions (3):** all judged correct in both versions. Items backed by
+  a gold passage went from 21 of 25 to 22 of 23; items backed by no chunk
+  went from 1 to 0.
+* **Small samples:** 45/45 and 5/5 do not mean failures never happen.
+
+Per-type numbers, the questions still wrong and all caveats:
+docs/DECISIONS.md, v4 Phase 6.
 
 ## What the judge check says about the judge
 
@@ -28,8 +55,8 @@ Read the judge's numbers with these caveats:
    partial → yes, so absolute correct_yes rates are likely slightly high.
    Comparisons between prompt versions still hold, because the same judge
    scored all of them.
-2. **`length_fit` is no better than chance** (kappa −0.07). Do not use it for
-   Phase 5 decisions; Phase 5 needs its own length check.
+2. **`length_fit` is no better than chance** (kappa −0.07), so it is not used. Phases 5 and 6
+   check length in code instead.
 3. **`grounded` was not tested on ungrounded answers.** None of the 20 was
    ungrounded, so the 100% says nothing about whether the judge catches
    unsupported claims.
@@ -75,6 +102,7 @@ file (`judge_v2.md`), so grades from different versions never mix.
 | `python -m benchmark.v3.generation.run --tag NAME --noise 0` | a comparison run (for example after a prompt change): writes `results/dev_NAME.json`, never the baseline, and no judge-check sheet |
 | `python -m benchmark.v3.generation.answer_features --ids A,B [--prompts baseline,refusal,refusal2,current] [--items]` | text-free features of cached answers under the kept prompts (length, refusal, "says a part is missing", key facts present; with `--items`, each list item's support: gold chunk / another chunk in context / none); cache only, $0 |
 | `python -m benchmark.v3.generation.compare --tag NAME` | that run vs the baseline, question by question: Phase 2b criteria, by shape and type, flips |
+| `python -m benchmark.v3.generation.phase6 …` | v4 Phase 6 only: both configurations on holdout, once |
 
 **The pilot:**
 * Each pilot answer is graded by flash-lite and by the stronger Flash
@@ -94,8 +122,8 @@ file (`judge_v2.md`), so grades from different versions never mix.
   * `judge_check_dev.yaml` to fill in.
   Both are local and gitignored, because they hold text.
 
-**Holdout** is refused, except with `--split holdout --final-look`, used once in
-Phase 6.
+**Holdout** is refused without `--final-look`. It was used once, by
+`phase6.py` in v4 Phase 6, and is not to be scored again.
 
 ## Cost controls
 

@@ -1,6 +1,8 @@
 # Roadmap v4: answer quality after retrieval
 
-Status: **plan only (Phase 0)**. Nothing here is built yet. Each phase gets its
+Status: **CLOSED (2026-12-25).** Every phase is finished; each one's status is
+in its section, and the final numbers are under Phase 6. The rest of this file
+is the plan as it was written. Each phase got its
 own branch and PR, cut from the latest `main`. Each stops for approval, then
 merges with a merge commit once CI is green, after which the deploy and the
 live `/_stcore/health` are checked.
@@ -761,6 +763,19 @@ questions. Not planned in detail yet.
 ---
 
 ## Phase 6: Final check
+
+**Status (2026-12-25): CLOSED. Nothing in production changed after the look.**
+Pre-registered on 2026-12-02; the pre-v4 baseline against the final
+configuration on the 54 holdout questions, for $0.243 (cap $0.32):
+* fully correct answers 65.3% → 79.6% (+14.3 points [+6.1, +24.5]);
+* wrongly refused 26.5% → 8.2% (−18.4 [−30.6, −8.2]);
+* grounded 45/45 and unanswerable refused 5/5, no loss;
+* retrieval Hit@5 89.8% (pre-v3: 73.5%; +16.3 [+6.1, +28.6]); typo correction
+  added nothing on holdout and cost one rank 1;
+* multi-part questions still weak: 4 of 9 fully correct, before and after.
+
+The answers were graded by an AI judge, cross-checked by another AI, not
+validated by people. Details: docs/DECISIONS.md, v4 Phase 6.
 
 * **Retrieval holdout, scored once: its second and final look** (the first was
   PR #6). It is reported against `baseline_v3` and against PR #6's production

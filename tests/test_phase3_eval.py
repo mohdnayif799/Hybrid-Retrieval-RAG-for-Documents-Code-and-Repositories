@@ -141,6 +141,10 @@ def test_a_fake_llm_run_caches_and_scores_without_the_network(tmp_path):
     os.path.join(ROOT, "benchmark", "v3", "generation", "results", "phase4_report_phase4.json"),
     os.path.join(ROOT, "benchmark", "v3", "generation", "results", "items_phase4_before.json"),
     os.path.join(ROOT, "benchmark", "v3", "generation", "results", "items_phase4_after.json"),
+    os.path.join(ROOT, "benchmark", "v3", "generation", "results", "smalldoc_retest_dev.json"),
+    os.path.join(ROOT, "benchmark", "v3", "results_phase5b_compare.json"),
+    os.path.join(ROOT, "benchmark", "v3", "results_phase5b_compare_laptop.json"),
+    os.path.join(ROOT, "benchmark", "v3", "generation", "results", "holdout_phase6.json"),
 ])
 def test_committed_phase3_results_hold_no_question_text(path):
     if not os.path.exists(path):
@@ -278,3 +282,73 @@ def test_smalldoc_gate_fails_when_the_on_arm_is_slower_by_more_than_half_a_secon
             calls.append(_call(q, "off", 0.9, retrieval=0.3, rerank=0.1, pairs=8))
     r = S.summarise(calls, (0.30, 2.50))
     assert r["median_diff_laptop_s"] == 0.7 and not r["pass"]
+
+
+# ── v4 Phase 6 (benchmark/v3/generation/phase6.py) ───────────────────────────
+
+def test_phase6_refuses_without_the_final_look_flag():
+    from benchmark.v3.generation import phase6 as P
+
+    with pytest.raises(SystemExit, match="final-look"):
+        P.main([])
+
+
+def test_phase6_length_flags_follow_the_phase5_rule():
+    from benchmark.v3.generation import phase6 as P
+
+    assert P.length_flag("fact", 121, False) == "too_long"
+    assert P.length_flag("fact", 3, False) is None            # a fact may be one word
+    assert P.length_flag("explain", 10, False) == "too_short"
+    assert P.length_flag("list", 401, False) == "too_long"
+    assert P.length_flag("list", 5, True) is None              # refusals are not flagged
+
+
+def test_phase6_comparison_is_paired_and_lists_flips():
+    from benchmark.v3.generation import phase6 as P
+
+    def row(correct, grounded="yes", refused=False):
+        return {"verdict": {"correct": correct, "grounded": grounded,
+                            "wrongly_refused": refused, "refusal_correct": "na"}}
+    rows = {"baseline": {"a": row("no", "na", True), "b": row("yes"), "c": row("partial")},
+            "final": {"a": row("yes"), "b": row("yes"), "c": row("partial")}}
+    qtypes = {"a": "keyword", "b": "keyword", "c": "paraphrase"}
+    c = P.compare(rows, qtypes)
+    assert c["flips"]["correct_up"] == ["a"] and c["flips"]["refused_to_answered"] == ["a"]
+    assert abs(c["overall"]["correct_score"]["diff"] - 1 / 3) < 1e-9
+    assert c["by_qtype"]["keyword"]["correct_yes"] == {"baseline": 1.0, "final": 2.0}
+
+
+def test_phase6_arm_config_switches_and_restores(monkeypatch):
+    from benchmark.v3.generation import phase6 as P
+    from src import rag_chain
+
+    monkeypatch.setenv("RAG_SMALL_DOCS", "on")
+    current = rag_chain._QA_TEMPLATE
+    with P.arm_config("baseline"):
+        assert os.environ["RAG_TYPO_CORRECTION"] == "off" and os.environ["RAG_SMALL_DOCS"] == "off"
+        assert rag_chain._QA_TEMPLATE != current
+    assert rag_chain._QA_TEMPLATE == current and os.environ["RAG_SMALL_DOCS"] == "on"
+    with P.arm_config("final"):
+        assert "RAG_TYPO_CORRECTION" not in os.environ and "RAG_SMALL_DOCS" not in os.environ
+    assert P.verify_prompts()["final"] != P.verify_prompts()["baseline"]
+
+
+def test_committed_holdout_summary_matches_its_own_verdicts():
+    """The published holdout numbers follow from the per-question verdicts."""
+    from benchmark.v3 import dataset as D
+    from benchmark.v3.generation import phase6 as P
+
+    results = os.path.join(ROOT, "benchmark", "v3", "generation", "results")
+    with open(os.path.join(results, "holdout_phase6.json"), encoding="utf-8") as handle:
+        report = json.load(handle)
+    with open(os.path.join(ROOT, "benchmark", "v3", "split.json"), encoding="utf-8") as handle:
+        assignment = json.load(handle)["assignment"]
+    rows = report["per_question"]
+    holdout = {qid for qid, split in assignment.items() if split == "holdout"}
+    assert set(rows["baseline"]) == set(rows["final"]) == holdout
+    qtypes = {q["id"]: q["qtype"] for q in D.load()["queries"] if q["id"] in holdout}
+    assert json.loads(json.dumps(P.compare(rows, qtypes))) == report["comparison"]
+    for arm in P.ARMS:
+        graded = [rows[arm][i]["verdict"] for i in holdout if qtypes[i] != "unanswerable"]
+        yes = sum(v["correct"] == "yes" for v in graded) / len(graded)
+        assert report["headline"]["holdout"][arm]["correct_yes"] == round(yes, 4)

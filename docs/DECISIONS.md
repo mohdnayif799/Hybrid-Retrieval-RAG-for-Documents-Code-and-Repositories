@@ -6,7 +6,8 @@ answerable and 19 unanswerable queries over a 1,222-chunk corpus. The set was
 frozen into a 70/30 dev/holdout split before anything was scored.
 
 Decisions were made on **dev** (113 answerable queries). **Holdout** (49) was
-scored once, after the configuration was fixed, to confirm. Differences are
+scored once for Phase 1+2, after the configuration was fixed, to confirm, and
+a second and last time at the end of v4 (see v4 Phase 6). Differences are
 paired, with 95% bootstrap intervals; `*` means the interval excludes 0. Full
 tables are in [`benchmark/v3/RESULTS_phase12.md`](../benchmark/v3/RESULTS_phase12.md).
 
@@ -1642,3 +1643,260 @@ limit** (`RAG_SMALL_DOCS=off` disables it).
   whatever the intent rules say.
 * **Documents between 2,000 and 8,000 tokens remain untested** and go
   through retrieval.
+
+## v4 Phase 6: the holdout's second and final look
+
+### Pre-registered before any Phase 6 code or holdout result (2026-12-02)
+
+**Holdout:** 54 questions, frozen since v3 (`manifest.json`): 14 paraphrase,
+10 keyword, 9 exact identifier, 7 multi-hop, 5 unanswerable, 4
+misspelled, 3 list, 2 repository identity.
+* Its first look was PR #6 (retrieval only, `results_phase12.json`).
+* This is its **second and final look**. It is scored once and never used
+  to choose or tune anything.
+
+**Configurations compared** (both on the same exact v3 store, the same
+questions, the same judge `gemini-3.7-flash` with rubric `judge_v1`):
+
+| | Pre-v4 baseline | Final (production today) |
+|---|---|---|
+| Answer prompt | Phase 2 baseline (`e45f2e95817f`) | 2b over-refusal fix (`71d923dbc90a`) |
+| Typo correction (Phase 3) | off | on |
+| List and summary context (Phase 4) | off | on (k=5 + neighbours) |
+| Small-document mode | off | on (2,000-token limit) |
+| Multi-part modes (Phase 5b) | off | off (nothing shipped) |
+
+Both have the v3 retrieval, which shipped before v4: the candidate pool
+plus the reranker.
+
+**Caveat:** small-document mode cannot trigger here. The holdout is asked
+against the mixed 1,222-chunk store, as on dev. Its tests remain the dev
+re-test.
+
+**What is reported** (paired over the same questions; 95% paired bootstrap
+CIs, seed 20261123, 10,000 resamples):
+* **Retrieval** (sandbox, free; `evaluate` on all splits → `results.json`
+  and `RESULTS.md`):
+  * Hit@1, Hit@5, MRR@5 and Recall@20 for the production arm against
+    `baseline_v3` (pre-v3), per split and question type;
+  * holdout production against PR #6's production on the same holdout (from
+    `results_phase12.json`): the only v4 retrieval change there is typo
+    correction, since the neighbours come after the top 5.
+* **Generation** (one laptop run, both arms):
+  * correct (yes, and the score with yes 1, partial 0.5, no 0);
+  * grounded (of answers making claims);
+  * wrongly refused (answerable);
+  * unanswerable refused;
+  * each as final − baseline, with paired CIs, overall and per question
+    type, and the questions that flipped each way.
+* **Length and completeness, deterministically,** for both arms, with
+  Phase 5's rule:
+  * words per intent and per question type;
+  * flags: fact over 120 words, explain over 250, list or summary over 400,
+    explain, list or summary under 15;
+  * list items against the gold list's marked items, for the list
+    questions.
+  * The judge's `length_fit` is not used.
+* **The dev-vs-holdout gap, reported as-is,** for each headline number, in
+  both configurations:
+  * dev baseline = `dev.json`; dev final = `dev_phase4.json`;
+  * retrieval dev = `results_dev.json`.
+  * No gap is explained away.
+
+**Caveats that will be printed with the numbers.**
+* **Everything v4 chose was chosen on dev.** The typo corrector's settings,
+  the list-context configuration and the 2b prompt are all tuned on dev, so
+  dev gains are optimistic. Holdout is the honest estimate.
+* **Phase 5b's multi-part trigger and options were tuned on the same 15 dev
+  multi-part questions, and shipped nothing.** The holdout's 7 multi-hop
+  questions are reported as-is, with no claim of a v4 improvement there.
+* **The judge is an AI** (`gemini-3.7-flash`), checked against labels from
+  another AI (claude-ai): a cross-model check, not human validation.
+  * Its `correct` is known to be lenient on completeness.
+  * Its `length_fit` agreed with the cross-model check no better than
+    chance (kappa −0.07), so it is not used.
+* **The samples are small.** With 54 holdout questions (49 answerable),
+  per-type cells of 2-14 are reported, not interpreted.
+
+**The rule after the look.** **Nothing in production changes after the
+holdout look, whatever the numbers say.** No configuration, threshold or
+prompt is tuned on holdout. Any finding goes to the open items, for work
+that would need a new held-out set.
+
+**Cost.** 54 questions × 2 arms × (answer about $0.00055 + judgement about
+$0.0020) ≈ **$0.28**, plus about 10% for judge retries.
+* The run's hard cap is the **$0.32 reserve**, and the estimate is printed
+  before any call.
+* About $0.70 is left of the $2.00 plan cap after the re-test. That
+  leaves about $0.38 after Phase 6.
+* **The run saves progress:** every call is cached, so rerunning the same
+  command resumes at no cost. It commits and pushes its own results files
+  when it finishes.
+
+### Retrieval: the holdout's final look (sandbox, 2026-12-02)
+
+`benchmark/v3/results.json` and `RESULTS.md` (all splits scored once, no
+fallbacks).
+
+| Hit@5 / Hit@1 / MRR@5 / Recall@20 | Dev (113 answerable) | Holdout (49 answerable) |
+|---|---|---|
+| Production (final) | 84.1% / 57.5% / 0.670 / 90.4% | **89.8% / 53.1% / 0.684 / 89.5%** |
+| baseline_v3 (pre-v3) | 73.5% / 39.8% / 0.526 / 84.2% | 73.5% / 44.9% / 0.560 / 81.3% |
+| Production − baseline_v3 (95% CI) | Hit@5 +10.6 [+4.4, +17.7], Hit@1 +17.7 [+8.8, +26.5] | Hit@5 **+16.3 [+6.1, +28.6]**, Hit@1 +8.2 [−8.2, +24.5], MRR@5 +12.3 [+2.2, +22.7], Recall@20 +8.2 [+2.0, +16.3] |
+
+**v4's own retrieval change on holdout, against PR #6's production on the
+same 49 questions.** The only v4 change there is typo correction:
+* **Hit@5 and Recall@20 are unchanged** (no Hit@5 flips).
+* **Hit@1 −2.0 points [−6.1, 0.0], MRR@5 −1.5 [−4.6, 0.0].**
+* **Only 3 holdout top-5 lists changed, all misspelled questions:**
+  * `msp-04`'s gold moved from rank 1 to rank 4;
+  * `msp-08` and `msp-10` stayed at rank 1.
+* **On dev, the corrector took the misspelled questions from Hit@5 4/7 to
+  7/7.** On holdout, all 4 misspelled questions were already in the top 5
+  before v4, so there was nothing to recover, and one lost rank 1.
+* **Reported as-is.** By the pre-registered rule, nothing in production
+  changes after this look.
+
+**Dev-vs-holdout gaps, as-is:**
+* production Hit@5 is higher on holdout (+5.7 points);
+* Hit@1 is lower (−4.4);
+* Recall@20 is about the same.
+* Holdout multi-part questions: all parts in the top 5 for 4 of 9 (dev: 3
+  of 15). Phase 5b shipped nothing, so this is the v3 retrieval.
+* Holdout list_all chunk coverage @5: 0.75, 1.0 and 0.5 on its 3
+  questions. The neighbours come after the top 5, so @5 does not measure
+  them.
+
+### Generation: the holdout's final look (laptop, recorded 2026-12-25)
+
+`benchmark/v3/generation/results/holdout_phase6.json`: 54 questions, both
+arms, no judge errors, $0.243 (cap $0.32).
+
+**Checked before use.** The question ids are exactly the frozen holdout; the
+manifest, judge-prompt, answer-prompt and code hashes match the
+pre-registration and this repository; the summary was recomputed from the
+per-question verdicts and is identical, and a second bootstrap written
+separately gives the same intervals. A test now repeats the recomputation.
+
+| | Pre-v4 baseline | Final | Final − baseline (95% CI) |
+|---|---|---|---|
+| Correct: yes (49 answerable) | 65.3% (32) | **79.6% (39)** | **+14.3 [+6.1, +24.5]** * |
+| Correct: score | 0.684 | **0.847** | **+0.163 [+0.071, +0.265]** * |
+| Wrongly refused | 26.5% (13) | **8.2% (4)** | **−18.4 [−30.6, −8.2]** * |
+| Grounded (answers making claims) | 36/36 | 45/45 | 0 (on the 36 both answered) |
+| Unanswerable refused | 5/5 | 5/5 | 0 |
+
+The final configuration's own 95% intervals are wide: correct 67.3-89.8%,
+wrongly refused 2.0-16.3%.
+
+**Flips.** 10 answers improved and none got worse. 9 of the 10 were refusals
+that became answers, so the gain is mostly the 2b over-refusal fix. The run
+compares two whole configurations and does not separate the features.
+
+**What is still not fully correct (10 of 49):**
+* 5 partial: `crs-02`, `crs-08`, `mh-10`, `rid-05` (all multi-part) and
+  `dex-02`;
+* 4 wrongly refused: `crs-06`, `par-06` and `pp-08`, whose gold was not
+  retrieved, and `isw-05`, whose gold was in the context;
+* 1 wrong answer with the gold in the context: `dex-04`.
+
+**Per question type, correct yes** (reported, not interpreted: cells of 2-14):
+
+| Type | n | Baseline | Final | Dev baseline → final |
+|---|---|---|---|---|
+| exact_identifier | 9 | 5 | 8 | 11 → 19 of 21 |
+| keyword | 10 | 7 | 8 | 18 → 20 of 24 |
+| paraphrase | 14 | 10 | 12 | 26 → 26 of 35 |
+| misspelled | 4 | 3 | 4 | 5 → 6 of 7 |
+| list_all | 3 | 3 | 3 | 5 → 7 of 7 |
+| multi_hop | 7 | 3 | 3 | **5 → 3 of 15** |
+| repo_identity | 2 | 1 | 1 | 2 → 2 of 4 |
+
+**Multi-part questions did not improve.** Of the 9 holdout questions with
+two or more gold parts, 4 were fully correct before and after; three
+wrong answers became one, the other two now partial. On dev, by the same
+definition, fully correct went from 3 to 2 of 15 (partial from 5 to 8, wrong
+from 7 to 5). By question type, dev multi-hop went down from 5 to 3 of 15.
+
+### Dev against holdout, as-is
+
+| | Dev baseline → final | Dev difference | Holdout baseline → final | Holdout − dev, final |
+|---|---|---|---|---|
+| Correct: yes | 63.7% → 73.5% | +9.7 [+2.7, +16.8] * | 65.3% → 79.6% | +6.1 |
+| Correct: score | 0.690 → 0.801 | +0.111 [+0.053, +0.173] * | 0.684 → 0.847 | +0.046 |
+| Wrongly refused | 23.0% → 9.7% | −13.3 [−20.4, −7.1] * | 26.5% → 8.2% | −1.6 |
+| Grounded | 86/87 → 102/102 | +1.2 [0.0, +3.5] | 36/36 → 45/45 | 0 |
+| Unanswerable refused | 14/14 → 14/14 | 0 | 5/5 → 5/5 | 0 |
+
+Holdout is not worse than dev on any of these. That is not evidence that the
+app does better on new questions: the two sets hold different questions, and
+the holdout intervals are wider than the gaps.
+
+### Length and completeness, deterministic
+
+| | Baseline | Final |
+|---|---|---|
+| Answered | 36 of 54 | 45 of 54 |
+| Median words, all answers | 48 | 55 |
+| Median words, the 36 questions both answered | 48 | 51.5 |
+| Median words by intent: fact / list / explain / summary | 45 / 128.5 / 38 / 68 | 49 / 85 / 52 / 80 |
+| Answers by intent: fact / list / explain / summary | 30 / 4 / 1 / 1 | 36 / 5 / 3 / 1 |
+| Flagged by the length rule | 1 too long | 1 too long |
+
+* The flag is the same question in both arms: `dpa-06`, a fact question
+  answered in 122 words before and 146 now. It was judged correct.
+* No answer was flagged as too short.
+* Dev medians were 27 → 37 words, so holdout answers are longer in both arms.
+
+List questions: how many of the answer's list items are backed by a gold
+chunk, only by another chunk in the context, or by no chunk (a word-overlap
+rule, see `answer_features.py`):
+
+| Question | Baseline: items = gold / other chunk / none | Final: items = gold / other chunk / none |
+|---|---|---|
+| `lst-06` | 13 = 12 / 0 / 1 | 11 = 11 / 0 / 0 |
+| `lst-09` | 4 = 4 / 0 / 0 | 4 = 4 / 0 / 0 |
+| `lst-10` | 8 = 5 / 3 / 0 | 8 = 7 / 1 / 0 |
+| Total | 25 = 21 / 3 / 1 | 23 = 22 / 1 / 0 |
+
+All three were judged correct in both arms. Three questions are too few to
+say anything about lists in general.
+
+### What these numbers do not show
+
+* **No human validation.** An AI judge graded the answers, and another AI
+  cross-checked it on 20 dev questions, not on holdout.
+* **"Correct" leans lenient on completeness**, so absolute rates are
+  probably a little high.
+* **45 of 45 grounded and 5 of 5 refused are small samples.** The exact 95%
+  lower bounds are about 92% and 48%. The judge check contained no
+  ungrounded answer, so the judge's ability to catch one is untested.
+* **Small-document mode never triggered here**; its evidence is the dev
+  re-test only.
+* **One corpus, first-turn questions only.**
+
+### Outcome
+
+**Nothing in production changes**, as pre-registered. The holdout has had its
+second and final look and is used up: new tuning needs a new held-out set.
+About $0.46 of the $2.00 plan is unspent.
+
+Left open: multi-part questions (Phase 5b's wider pool needs a faster reranker
+or more CPU); the typo corrector's one lost rank 1 (`msp-04`) with no gain on
+holdout; refusals when the gold is not retrieved; the intent rules, which
+caught 10 of 23 list questions and neither summary question on dev;
+documents of 2,000-8,000 tokens in small-document mode; human validation of
+the judge; and the items in `benchmark/v3/README.md`.
+
+## Operations: live demo paused (2026-12-25)
+
+The Cloud Run service is paused on purpose: its ingress is `internal`, so the
+public URL does not answer. The deploy job still builds, deploys and verifies
+each revision (digest, readiness, 100% of traffic). Its public health check
+now reads the ingress first:
+* `all`: the check runs as before, and fails the job if the URL is down;
+* anything else: the check is skipped, with a "Live demo paused" notice.
+
+The job only reads the setting and never changes it. If the setting cannot be
+read, the job fails rather than skipping. Setting ingress back to `all` turns
+the check on again with no code change.
