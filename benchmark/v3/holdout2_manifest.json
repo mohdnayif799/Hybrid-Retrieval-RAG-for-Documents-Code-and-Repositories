@@ -1,0 +1,13 @@
+{
+ "name": "holdout2",
+ "frozen_at": "2026-12-25T00:59:06+00:00",
+ "label": "AI-written (claude-ai), not human validated",
+ "files": {
+  "benchmark/v3/holdout2.yaml": "599992d36e24f5b3f35c8335e161e2b332d13f179eab6d62df36e2c7b1336b8f",
+  "benchmark/v3/gold.py": "6aa0c226c819b79d3fd65b4be74ad4b53ec73b65b98918a52dd3a31da6bec734"
+ },
+ "manifest_sha256": "127cb0a308b2ca963b2e5646ee7303aa12824bc077f15e1fc7b925830e8d3dc8",
+ "n_queries": 44,
+ "n_answerable": 38,
+ "n_multi_part": 24
+}

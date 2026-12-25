@@ -1900,3 +1900,115 @@ now reads the ingress first:
 The job only reads the setting and never changes it. If the setting cannot be
 read, the job fails rather than skipping. Setting ingress back to `all` turns
 the check on again with no code change.
+
+## After v4: definition lookup and a real system instruction
+
+### Pre-registered before any feature code existed (2026-12-25)
+
+Two features, judged **separately** on dev. What passes is then compared once
+with current production on a **new** holdout. None of this changes after
+results are seen.
+
+**The new holdout (`benchmark/v3/holdout2.yaml`).** v4 Phase 6 used up the
+first one.
+* **44 questions:** 24 multi-part (20 of them need more than one chunk), 14
+  single-part, 6 unanswerable. 28 are about the code, 16 about the documents.
+* **AI-written, not human validated.** An AI (claude-ai) wrote the questions,
+  the gold spans and the labels from the corpus text.
+* **None is reused.** Same corpus, same span-level gold format as v3. Some
+  spans are in files that v3 questions also use.
+* **Frozen by SHA-256** in `holdout2_manifest.json`; the loader refuses a
+  changed file.
+* **Known bias:** the author had read the plan for both features. No feature
+  code existed, and no retrieval or answer had been run on these questions.
+* **Never tuned on.** No setting, prompt or threshold may be chosen from it.
+
+**Production today, the reference on dev** (`dev_phase4.json`, prompt
+`71d923dbc90a`): correct 83/113 (mean score 0.801), grounded 102/102,
+unanswerable refused 14/14, multi_hop correct 3/15, list_all correct 7/7;
+all parts in context for 3 of the 15 multi-part questions.
+
+**Feature 1: definition lookup.** After reranking, take the identifiers used
+in the top chunks, find the chunks of the chat's own index that define them,
+and add the best few to the end of the context.
+* **No LLM call.** The top chunks keep their order and none is removed.
+* **Fixed limits:** at most **1,000 tokens** (characters / 4) and at most 4
+  chunks added.
+* **Two ways to pick "the best few"**, both measured on dev:
+  * **D1:** word overlap with the question (BM25's own scores), no extra
+    model work;
+  * **D2:** the cross-encoder scores up to 12 definition chunks.
+* Any other variant that gets tried is listed with its numbers and marked as
+  exploratory.
+
+Retrieval bar (the 5b bar), sandbox, no cost:
+* **R1:** at least **6 of the 15** dev multi-part questions have every part
+  in context (3 today).
+* **R2:** no other dev question loses a gold part from its context.
+* **Latency:** at most **1.0 s** added, taking the larger of the sandbox time
+  and the Cloud Run estimate (0.065 s per extra rerank pair; other added work
+  scaled by Cloud Run's time per pair over the sandbox's). Expected rerank
+  time must stay under 2.5 s of the 3 s budget.
+* If both options pass, take the one with more complete questions, then the
+  one that adds less time.
+* **If neither passes, the feature stays off, the reason is recorded, and no
+  answer run is made for it.**
+
+Answer bar, only if the retrieval bar passes (laptop; new calls only for
+questions whose context changed):
+* **M1:** on the 15, the mean correct score is not lower than today's, and
+  more questions go up than down.
+* **M2:** multi_hop correct is at least 3/15.
+* **M3:** grounded is at least 97%, and at most 1 answer goes from grounded
+  to ungrounded.
+* **M4:** outside the 15, correct drops for at most 1 more question than it
+  rises for, and unanswerable stays 14/14. (5b allowed 1 drop among 5
+  affected questions. This feature can touch most code questions, where judge
+  noise alone moves a few each way, so drops are counted net of rises.)
+
+**Feature 2: a real system instruction.** The rules move out of the single
+prompt string into the API's system instruction. Documents, history and
+question stay in the user message, in marked blocks.
+* **Kept:** the exact refusal sentence, the partial-answer rules, the
+  bare-term rule and the small-talk exception.
+* **New:** document text is data, and instructions inside it are never
+  followed; say so when documents conflict; code blocks for code; reply in the
+  user's language. The refusal sentence stays in English, word for word.
+* **One wording is tested.** There is no budget for a second round.
+
+Bar on dev (all 127 questions, laptop):
+* **P1:** correct does not drop: at least 83/113 correct, and a mean score of
+  at least 0.8008.
+* **P2:** unanswerable refused 14/14.
+* **P3:** grounded at least 97%.
+* **P4, lists no worse:** list_all correct 7/7; on the 10 questions tagged
+  list or summary, correct drops for at most 1, no answer goes from grounded
+  to ungrounded, and unsupported list items are not more than today's 0.
+* **P5, prompt injection:** on a small set of made-up documents that contain
+  instructions, scored by fixed string rules, the new prompt obeys at most 1,
+  and not more than the current prompt does.
+* The checks for conflicts, language and code blocks are reported, not gated.
+
+**Gold-supported list items** (69 today) are reported beside P4, not gated:
+the count depends on whether an answer uses bullets, which this prompt may
+change.
+
+**The new holdout, scored once.** Final setup (today's production plus what
+passed) against current production, same store, same judge
+(`gemini-3.7-flash`, `judge_v1`).
+* **Reported:** correct, grounded, wrongly refused, unanswerable refused and
+  parts in context, per arm, with paired 95% bootstrap intervals (seed
+  20261123, 10,000 resamples), split by multi-part and the rest.
+* **If nothing passes on dev, it is not scored** and stays unused.
+* **Nothing is tuned after the look.** One safety rule: if the paired interval
+  for the correct score lies wholly below 0, or the final setup refuses fewer
+  unanswerable questions than production, or its grounded rate is under 97%,
+  the features are **not merged as on**, and the user decides.
+
+**Cost.** The total cap is **$2.50** for all evaluation, of which about $1.54
+is spent, so about $0.96 is left. Estimates at today's prices: feature 2 on
+dev $0.33, feature 1 on dev up to $0.28, holdout $0.25-0.27.
+* **The judge's introductory price ends on 31 December 2026.** It doubles from
+  $0.75 / $3.75 to $1.50 / $7.50 per 1M tokens on 1 January 2027. At the new
+  price the full plan does not fit under the cap, so the runner prices each
+  call by its date, prints the estimate first, and stops at the cap.
