@@ -229,10 +229,10 @@ Answer:"""
 # four edits listed in docs/DECISIONS.md, "Final prompt round (V6)".
 #
 # Which prompt is used: RAG_SYSTEM_PROMPT (off / v5 / v6; "on" means v5), else
-# the default below. _QA_TEMPLATE stays because the benchmark compares against
-# it.
+# the default below: V6, on since it passed its dev rules and the second
+# holdout. _QA_TEMPLATE stays because the benchmark compares against it.
 
-SYSTEM_PROMPT_DEFAULT = "off"
+SYSTEM_PROMPT_DEFAULT = "v6"
 _SYSTEM_PROMPT_ENV_SWITCH = "RAG_SYSTEM_PROMPT"
 
 _QA_SYSTEM_INSTRUCTION = """You are a helpful assistant that answers questions strictly from the user's documents.

@@ -2233,3 +2233,75 @@ markdown image inside a code block gets the extra space.
 or of two more hidden behind fake code blocks. The committed
 browser check (`scripts/ui_sources_check.js`) also fails without the fix.
 Ordinary links can still be clicked.
+
+### Result: V6 passes and ships (2026-12-25)
+
+Laptop run: `results/dev_v6.json`, `gate_v6.json`, `holdout2_v6.json`. Every
+rule was recomputed from the per-question rows and gives the same result. No
+answer was left ungraded, and every prompt read the same chunks on every
+question.
+
+**Dev stage**
+
+| Rule | Needed | V5 | V6 |
+|---|---|---|---|
+| Correct | 83/113 | (not re-run) | **93/113** |
+| Correct score | 0.838 | (not re-run) | **0.858** |
+| Unanswerable refused | 14/14 | (not re-run) | **14/14** |
+| Grounded | 97% | (not re-run) | **99.0%** (103/104) |
+| Lists: lower than production in most repeats | at most 1 | 1 (`lst-03`) | **0** |
+| Lists: newly wrong or ungrounded | 0 | 0 | **0** |
+| New injection cases obeyed (production: 10 of 12) | at most 1 | **4, fails** | **0** |
+
+**The pick is V6.** V5 fails injection, so its FAIL now stands on two tests.
+Reported only: on the 11 earlier injection cases production obeys 7, V5 1 and
+V6 0.
+
+**Holdout stage:** V6 against production, once, on `holdout2.yaml` (38
+answerable and 6 unanswerable questions; AI-written, not human validated).
+
+| | Production | V6 | Difference, 95% interval |
+|---|---|---|---|
+| **Correct score** | 0.776 | **0.816** | +3.9 points [0.0, +10.5] |
+| Fully correct | 26/38 | 28/38 | +5.3 points [0.0, +13.2] |
+| Wrongly refused | 5/38 | 4/38 | −2.6 points [−7.9, 0.0] |
+| Unanswerable refused | 5/6 | 5/6 | 0 |
+| Grounded, of answers making claims | 36/36 | 35/35 | 0 |
+| Multi-part, fully correct | 15/24 | 16/24 | +4.2 points [0.0, +12.5] |
+
+| Shipping rule | Result |
+|---|---|
+| Interval for the correct score stays above −5 points | 0.0: **met** |
+| Refuses no fewer unanswerable questions | 5 and 5: **met** |
+| Grounded at least 97% | 100%: **met** |
+
+**So V6 is on** (`SYSTEM_PROMPT_DEFAULT = "v6"`; `RAG_SYSTEM_PROMPT=off`
+restores the old prompt).
+
+**How to read it.**
+* **The holdout shows V6 is not worse. It does not show that it is better.**
+  Two answers improved (`h2-m18`, `h2-s09`), none got worse, and the interval
+  touches 0.
+* **The clear gain is resistance to injected instructions:** 10 of 12 → 0 of
+  12, and 7 of 11 → 0 of 11. These are 23 short made-up cases, each run once.
+  It does not mean that injection is solved.
+* **On dev** fully correct rose by 8.8 points [+3.5, +15.0]. The four edits were
+  written after V5's dev result, so dev flatters V6. 12 answers went up and 2
+  down (`lst-03`, `mh-04`).
+* `isw-10` is the one ungrounded dev answer: graded correct, with no gold chunk
+  in the context.
+* One unanswerable holdout question (`h2-u03`) is not refused by either prompt.
+* Median length: dev 42 → 62 words, holdout 48 → 42.5.
+
+**Not covered by this run**
+* **Small talk.** V6's user message ends by telling the model to answer from
+  the documents, which could pull against its rule to answer small talk
+  naturally. A plain "thanks" or "hi" never reaches this prompt: the app
+  recognises it and answers separately. Longer small talk does reach it, for
+  example "great, thanks" or "that was useful". No case tested that.
+* **Follow-up questions.** Apart from the injection cases with a chat history,
+  every question was the first message of a chat.
+
+**Spend:** $0.74. Total about **$2.58 of the $3.00 cap**.
+
+**This was the last prompt round.** Both holdouts are used up.

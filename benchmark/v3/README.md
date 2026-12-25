@@ -10,8 +10,8 @@ No Gemini call is made here: retrieval happens before generation.
 > scored. Every choice was made on dev. Holdout was looked at twice: after
 > Phase 1+2 ([RESULTS_phase12.md](RESULTS_phase12.md)) and, finally, at the
 > end of v4 ([RESULTS.md](RESULTS.md)). A **second holdout**
-> (`holdout2.yaml`, AI-written, not human validated) is frozen and has not
-> been scored. Why each choice was made: [docs/DECISIONS.md](../../docs/DECISIONS.md).
+> (`holdout2.yaml`, AI-written, not human validated) was scored once, for the
+> V6 answer prompt, and is used up too. Why each choice was made: [docs/DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Final results
 
@@ -73,7 +73,7 @@ its "no significant difference" result uninformative:
 | `list_sweep.py`, `results_phase4_sweep.json` | v4 Phase 4: context options for list and summary questions, on dev |
 | `multipart_compare.py`, `results_phase5b_compare.json`, `results_phase5b_compare_laptop.json` | v4 Phase 5b: options for multi-part questions, on dev; none shipped |
 | `definition_compare.py`, `results_definitions_dev.json` | After v4: definition lookup for multi-part questions, on dev; failed, off |
-| `holdout2.yaml`, `holdout2_manifest.json`, `holdout2.py` | The second holdout: 44 questions (24 multi-part), AI-written, not human validated, frozen, not scored (`python -m benchmark.v3.holdout2 --verify`) |
+| `holdout2.yaml`, `holdout2_manifest.json`, `holdout2.py` | The second holdout: 44 questions (24 multi-part), AI-written, not human validated, frozen, scored once for the V6 prompt (`python -m benchmark.v3.holdout2 --verify`) |
 | `generation/` | The answers: harness, judge and results ([README](generation/README.md)) |
 
 ## Ground truth
@@ -154,7 +154,7 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
    run behind RESULTS_phase12.md. From v4 Phase 3 until Phase 6, retrieval
    changes were measured with `--split dev` only (results_dev.json). **Holdout
    had its second and final look in Phase 6 and is used up.** `holdout2.yaml`
-   replaces it: one look, for one change that has passed on dev.
+   replaced it and had its one look, for the V6 answer prompt.
 3. **Multi-turn query rewriting is not covered.** After the first message of a
    chat, production does not retrieve with the user's words. `src/rag_chain.py`
    first asks Gemini to rewrite the follow-up into a standalone query, and
@@ -228,8 +228,10 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
     a test on longer documents.
 14. **The answer judge is not validated by people.** It was cross-checked by
     another AI on 20 dev questions ([generation/README.md](generation/README.md)).
-15. **Instructions hidden in documents.** Production's prompt followed 7 of 11
-    made-up injections. The system-instruction prompt followed 1 (through the
-    chat history) but failed the dev gate on one list question, so it is off
-    (docs/DECISIONS.md, "After v4"). Another attempt needs new criteria first.
-16. **The second holdout is AI-written and unchecked by people.**
+15. **Instructions hidden in documents: addressed by the V6 answer prompt.** The
+    old prompt followed 17 of 23 made-up injections, V6 none (docs/DECISIONS.md,
+    "Final prompt round (V6)"). The cases are few and each was run once.
+16. **The second holdout is AI-written, unchecked by people, and used up.**
+17. **Small talk that reaches the answer prompt is untested.** A plain "thanks" or
+    "hi" is answered separately, but "great, thanks" or "that was useful" gets the
+    V6 prompt, whose last line says to answer from the documents.
