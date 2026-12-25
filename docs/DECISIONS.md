@@ -2194,7 +2194,11 @@ leaves room):
 * "Becomes wrong or ungrounded" takes the stricter reading: **any** single
   repeat graded wrong or not grounded fails the prompt, unless production also
   has such a grade on that question.
-* An answer the judge cannot grade counts as wrong.
+* The judge grades every repeat afresh, also when two answers are identical.
+
+**Answers the judge cannot grade** (after its one retry) count against the new
+prompt everywhere: as wrong and not grounded if the answer is the new
+prompt's, as correct and grounded if it is production's.
 
 **Also run, reported only:** the 17 earlier prompt cases (11 injection, 6 for
 conflicts, language and code) on all three prompts.
