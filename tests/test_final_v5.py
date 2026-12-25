@@ -74,6 +74,19 @@ def test_an_answer_the_judge_could_not_grade_counts_against_it():
     assert g["judge_errors"] == ["q000"] and g["correct"] == "82/113" and not g["passed"]
 
 
+def test_the_recorded_gate_reproduces_and_the_default_follows_it():
+    from src import rag_chain
+
+    with open(V.GATE_PATH, encoding="utf-8") as handle:
+        recorded = json.load(handle)
+    with open(V.DEV_PATH, encoding="utf-8") as handle:
+        rows = json.load(handle)["per_question"]
+    again = V.gate(rows, V.load_reference()["per_question"], recorded["prompt_checks"])
+    assert again == recorded["feature_2_system_instruction"]
+    assert [k for k, ok in again["rules"].items() if not ok] == ["P4_lists"]
+    assert rag_chain.SYSTEM_PROMPT_DEFAULT is again["passed"] is False
+
+
 def _cell(diff, lo, hi, grounded=1.0, refused=(6, 6)):
     return {"all": {"correct_score": {"final_minus_production":
                                       {"diff": diff, "ci_low": lo, "ci_high": hi}},

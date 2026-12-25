@@ -103,6 +103,7 @@ file (`judge_v2.md`), so grades from different versions never mix.
 | `python -m benchmark.v3.generation.answer_features --ids A,B [--prompts baseline,refusal,refusal2,current] [--items]` | text-free features of cached answers under the kept prompts (length, refusal, "says a part is missing", key facts present; with `--items`, each list item's support: gold chunk / another chunk in context / none); cache only, $0 |
 | `python -m benchmark.v3.generation.compare --tag NAME` | that run vs the baseline, question by question: Phase 2b criteria, by shape and type, flips |
 | `python -m benchmark.v3.generation.phase6 …` | v4 Phase 6 only: both configurations on holdout, once |
+| `python -m benchmark.v3.generation.final_v5 --final-look` | after v4: the system-instruction prompt on dev plus the prompt-injection cases (`prompt_cases.yaml`), the gate, and the second holdout only if dev passes. **Run on 2026-12-25: the gate failed (list questions 6/7), so the second holdout was not scored** (`results/dev_system.json`, `results/gate_v5.json`) |
 
 **The pilot:**
 * Each pilot answer is graded by flash-lite and by the stronger Flash
@@ -123,7 +124,8 @@ file (`judge_v2.md`), so grades from different versions never mix.
   Both are local and gitignored, because they hold text.
 
 **Holdout** is refused without `--final-look`. It was used once, by
-`phase6.py` in v4 Phase 6, and is not to be scored again.
+`phase6.py` in v4 Phase 6, and is not to be scored again. The second holdout
+(`benchmark/v3/holdout2.yaml`) has not been scored.
 
 ## Cost controls
 
@@ -131,7 +133,7 @@ file (`judge_v2.md`), so grades from different versions never mix.
   `benchmark/.cache/generation/` (gitignored). A rerun makes zero calls and
   costs nothing. An interrupted run resumes from where it stopped.
 * **Caps.** A run stops before it would spend more than `--max-usd` (default
-  $0.50). The whole plan stops at `--max-total-usd` (default $2.00), counting
+  $0.50). The whole plan stops at `--max-total-usd` (default $2.50), counting
   every call already in the cache.
 * **Throttle and retries.** `--rpm` (default 10 requests per minute).
   Rate-limit and server errors are retried with backoff.
@@ -144,7 +146,8 @@ file (`judge_v2.md`), so grades from different versions never mix.
   | `gemini-3.7-flash` (introductory, through 2026-12-31) | 0.75 | 3.75 |
   | `gemini-3.5-flash` | 1.50 | 9.00 |
 
-  Thinking tokens are billed as output.
+  Thinking tokens are billed as output. From 1 January 2027 the runner prices
+  `gemini-3.7-flash` at 1.50 / 7.50 (`llm.PRICE_CHANGES`).
 
 ## What is written, and what is not
 

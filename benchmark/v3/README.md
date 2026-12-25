@@ -9,8 +9,9 @@ No Gemini call is made here: retrieval happens before generation.
 > and frozen (`manifest.json`, 127 dev / 54 holdout) before anything was
 > scored. Every choice was made on dev. Holdout was looked at twice: after
 > Phase 1+2 ([RESULTS_phase12.md](RESULTS_phase12.md)) and, finally, at the
-> end of v4 ([RESULTS.md](RESULTS.md)). Further tuning needs a new held-out
-> set. Why each choice was made: [docs/DECISIONS.md](../../docs/DECISIONS.md).
+> end of v4 ([RESULTS.md](RESULTS.md)). A **second holdout**
+> (`holdout2.yaml`, AI-written, not human validated) is frozen and has not
+> been scored. Why each choice was made: [docs/DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Final results
 
@@ -71,6 +72,8 @@ its "no significant difference" result uninformative:
 | `query_eval.py`, `results_phase3.json` | v4 Phase 3: the typo corrector and intent rules measured on dev (`python -m benchmark.v3.query_eval --store chroma_bench_v3_gen`) |
 | `list_sweep.py`, `results_phase4_sweep.json` | v4 Phase 4: context options for list and summary questions, on dev |
 | `multipart_compare.py`, `results_phase5b_compare.json`, `results_phase5b_compare_laptop.json` | v4 Phase 5b: options for multi-part questions, on dev; none shipped |
+| `definition_compare.py`, `results_definitions_dev.json` | After v4: definition lookup for multi-part questions, on dev; failed, off |
+| `holdout2.yaml`, `holdout2_manifest.json`, `holdout2.py` | The second holdout: 44 questions (24 multi-part), AI-written, not human validated, frozen, not scored (`python -m benchmark.v3.holdout2 --verify`) |
 | `generation/` | The answers: harness, judge and results ([README](generation/README.md)) |
 
 ## Ground truth
@@ -150,8 +153,8 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
    this: Part A experiments were dev-only, and holdout was scored once, in the
    run behind RESULTS_phase12.md. From v4 Phase 3 until Phase 6, retrieval
    changes were measured with `--split dev` only (results_dev.json). **Holdout
-   had its second and final look in Phase 6 and is used up:** new tuning needs
-   a new held-out set.
+   had its second and final look in Phase 6 and is used up.** `holdout2.yaml`
+   replaces it: one look, for one change that has passed on dev.
 3. **Multi-turn query rewriting is not covered.** After the first message of a
    chat, production does not retrieve with the user's words. `src/rag_chain.py`
    first asks Gemini to rewrite the follow-up into a standalone query, and
@@ -180,7 +183,9 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
    multi-part queries is still 20% on dev: the top 5 rarely holds every piece of
    a multi-part answer. Holdout: 4 of 9. **Still open:** none of v4 Phase 5b's
    options shipped. The best one reached 4 of 15 on dev and failed the latency
-   gate, so it needs a faster reranker or more CPU.
+   gate, so it needs a faster reranker or more CPU. After v4, looking up the
+   definitions of names used in the top chunks also reached only 4 of 15, and
+   4 of 15 even with no limit on what it adds.
 8. **list_all coverage.** On dev, the top 5 holds 69.0% of a list's chunks
    (baseline 50.0%); the top 20 holds 90.5%. Long lists span more chunks than
    the prompt takes; v4 Phase 4 shipped neighbour expansion, which
@@ -223,3 +228,8 @@ exhaustive store. Default HNSW is itself nondeterministic across builds: 9 of
     a test on longer documents.
 14. **The answer judge is not validated by people.** It was cross-checked by
     another AI on 20 dev questions ([generation/README.md](generation/README.md)).
+15. **Instructions hidden in documents.** Production's prompt followed 7 of 11
+    made-up injections. The system-instruction prompt followed 1 (through the
+    chat history) but failed the dev gate on one list question, so it is off
+    (docs/DECISIONS.md, "After v4"). Another attempt needs new criteria first.
+16. **The second holdout is AI-written and unchecked by people.**
