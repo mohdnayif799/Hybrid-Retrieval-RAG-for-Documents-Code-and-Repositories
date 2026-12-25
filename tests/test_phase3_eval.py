@@ -141,6 +141,10 @@ def test_a_fake_llm_run_caches_and_scores_without_the_network(tmp_path):
     os.path.join(ROOT, "benchmark", "v3", "generation", "results", "phase4_report_phase4.json"),
     os.path.join(ROOT, "benchmark", "v3", "generation", "results", "items_phase4_before.json"),
     os.path.join(ROOT, "benchmark", "v3", "generation", "results", "items_phase4_after.json"),
+    os.path.join(ROOT, "benchmark", "v3", "generation", "results", "smalldoc_retest_dev.json"),
+    os.path.join(ROOT, "benchmark", "v3", "results_phase5b_compare.json"),
+    os.path.join(ROOT, "benchmark", "v3", "results_phase5b_compare_laptop.json"),
+    os.path.join(ROOT, "benchmark", "v3", "generation", "results", "holdout_phase6.json"),
 ])
 def test_committed_phase3_results_hold_no_question_text(path):
     if not os.path.exists(path):
@@ -327,3 +331,24 @@ def test_phase6_arm_config_switches_and_restores(monkeypatch):
     with P.arm_config("final"):
         assert "RAG_TYPO_CORRECTION" not in os.environ and "RAG_SMALL_DOCS" not in os.environ
     assert P.verify_prompts()["final"] != P.verify_prompts()["baseline"]
+
+
+def test_committed_holdout_summary_matches_its_own_verdicts():
+    """The published holdout numbers follow from the per-question verdicts."""
+    from benchmark.v3 import dataset as D
+    from benchmark.v3.generation import phase6 as P
+
+    results = os.path.join(ROOT, "benchmark", "v3", "generation", "results")
+    with open(os.path.join(results, "holdout_phase6.json"), encoding="utf-8") as handle:
+        report = json.load(handle)
+    with open(os.path.join(ROOT, "benchmark", "v3", "split.json"), encoding="utf-8") as handle:
+        assignment = json.load(handle)["assignment"]
+    rows = report["per_question"]
+    holdout = {qid for qid, split in assignment.items() if split == "holdout"}
+    assert set(rows["baseline"]) == set(rows["final"]) == holdout
+    qtypes = {q["id"]: q["qtype"] for q in D.load()["queries"] if q["id"] in holdout}
+    assert json.loads(json.dumps(P.compare(rows, qtypes))) == report["comparison"]
+    for arm in P.ARMS:
+        graded = [rows[arm][i]["verdict"] for i in holdout if qtypes[i] != "unanswerable"]
+        yes = sum(v["correct"] == "yes" for v in graded) / len(graded)
+        assert report["headline"]["holdout"][arm]["correct_yes"] == round(yes, 4)

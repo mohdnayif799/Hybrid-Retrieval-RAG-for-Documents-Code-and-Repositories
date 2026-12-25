@@ -334,8 +334,20 @@ jobs:
       # A server-readiness check through the public URL, with time for a cold
       # start (min instances is 0). It does not ask a question; that is
       # checked by hand.
+      # While the demo is paused on purpose (ingress is not "all"), the public
+      # URL cannot answer, so the check is skipped with a notice. The step
+      # above has already verified that the new revision is ready. This job
+      # only reads the ingress setting and never changes it. A missing value
+      # means Cloud Run's default, "all".
       - name: Check the live URL
         run: |
+          service="$(gcloud run services describe "$SERVICE" --region="$REGION" --format=json)"
+          ingress="$(jq -r '.metadata.annotations["run.googleapis.com/ingress"] // "all"' <<< "$service")"
+          echo "Ingress: $ingress"
+          if [ "$ingress" != "all" ]; then
+            echo "::notice title=Live demo paused::$SERVICE is paused (ingress is '$ingress', not 'all'), so the public URL check was skipped. The new revision is deployed and ready."
+            exit 0
+          fi
           for attempt in $(seq 1 30); do
             if curl -fsS --max-time 10 "$LIVE_URL/_stcore/health"; then
               echo

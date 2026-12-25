@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/mohdnayif799/Hybrid-Retrieval-RAG-for-Documents-Code-and-Repositories/actions/workflows/ci.yml/badge.svg)](https://github.com/mohdnayif799/Hybrid-Retrieval-RAG-for-Documents-Code-and-Repositories/actions/workflows/ci.yml)
 
-**Live demo:** https://rag-qa-732702710111.asia-south1.run.app
+**Demo video:** https://www.loom.com/share/96f1c180f189434389c8ef091fe2ed2c
 
-> The demo scales to zero when idle, so the first load may take around 20–40 seconds while the Cloud Run instance starts.
+> **The live demo is paused for now**, so its public URL does not respond. The video above shows the app working, and you can [run it locally](#installation).
 
 
 A retrieval-augmented question answering system for **documents and source code**. Upload PDFs, Word documents, presentations or plain text — or paste a GitHub repository URL — and ask questions that are answered strictly from the indexed material, with citations that point to the exact page, slide, character offset, or `file.py:line`.
@@ -38,6 +38,8 @@ Retrieval is **two-stage**: dense vector search for meaning and BM25 for exact t
 
 ## Demo
 
+The live demo is paused. **[Watch the demo video](https://www.loom.com/share/96f1c180f189434389c8ef091fe2ed2c)**, or see the screenshots below.
+
 ### Document QA
 
 ![Document QA](assets/demo-document-qa.png)
@@ -65,7 +67,7 @@ Independent, LLM-titled chats in the sidebar. Each keeps its own sources, histor
 
 ## Demo mode
 
-The public Cloud Run demo is intentionally rate-limited and resource-bounded:
+The public Cloud Run demo is paused for now. When it is running, it is intentionally rate-limited and resource-bounded:
 
 - **5 queries per browser session** when using the shared Gemini key.
 - Visitors can optionally provide their **own Gemini API key** to bypass the shared demo limit.
@@ -78,6 +80,8 @@ The public Cloud Run demo is intentionally rate-limited and resource-bounded:
 
 The production demo is containerized with Docker and deployed to **Google Cloud Run** in `asia-south1` (Mumbai).
 
+**It is paused on purpose:** the service's ingress is set to `internal`, so the public URL does not answer. Merges to `main` still build, deploy and verify new revisions.
+
 - Docker image stored in **Artifact Registry**.
 - Runtime secret stored in **Secret Manager** and exposed as `GOOGLE_API_KEY`.
 - Cloud Run uses a dedicated least-privilege service account: `rag-runtime`.
@@ -86,7 +90,7 @@ The production demo is containerized with Docker and deployed to **Google Cloud 
 - **Max instances: 1** for cost control.
 - **Concurrency: 10**.
 - **Session affinity enabled** for the Streamlit app.
-- **Continuous deployment:** on every push to `main`, after the lint/test and Docker smoke-test jobs pass, GitHub Actions builds and checks the image, pushes it to Artifact Registry and deploys it to Cloud Run by digest, then verifies the new revision and the live health endpoint. It authenticates with Workload Identity Federation (no stored keys) as a separate deployer service account, `github-deployer-rag`. Pull requests and other branches run CI only.
+- **Continuous deployment:** on every push to `main`, after the lint/test and Docker smoke-test jobs pass, GitHub Actions builds and checks the image, pushes it to Artifact Registry and deploys it to Cloud Run by digest, then verifies that the new revision is ready and serves 100% of traffic, and checks the live health endpoint. While the service is paused (ingress is not `all`), the health check is skipped with a notice. It authenticates with Workload Identity Federation (no stored keys) as a separate deployer service account, `github-deployer-rag`. Pull requests and other branches run CI only.
 
 
 ## What the system does
@@ -273,7 +277,7 @@ No test needs an API key or downloads a model, so the suite is fast and costs no
 
 ```bash
 python -m pytest tests/ -q
-# 562 passed, 58 subtests passed
+# 567 passed, 58 subtests passed
 ```
 
 | Test file | Tests run | Test functions | Covers |
@@ -282,7 +286,7 @@ python -m pytest tests/ -q
 | `test_reranking.py` | 25 | 25 | Two-stage retrieval: min-max fusion, reranker batching and its 3 s budget, load failure, every fallback (no BM25, no reranker, reranker error or timeout, empty pool), a real 3-chunk Chroma store, log lines that never contain the question or chunk text, the startup warm-up |
 | `test_query_understanding.py` | 43 | 16 | Typo correction: misspellings of corpus words fixed; corpus words, English words and their inflections, code-like words, short words and first letters left alone; ambiguity and distance limits; the compact index against brute force; the retriever corrects only its search query and logs counts, never text; p95 under 20 ms on a 1,000-chunk store; the intent rules; the pre-registered multi-part trigger and its split |
 | `test_multi_part.py` | 8 | 8 | v4 Phase 5b: retrieval options for multi-part questions, gated by the trigger: untriggered questions unchanged, the split reranks each part within the same 20 pairs and budget, the LLM decomposer path, the wide pool's 40 pairs, the switch, the comparison's selection rule (R1, R2, the latency gate and the 3 s rerank budget), and the typo-correction switch |
-| `test_phase3_eval.py` | 26 | 20 | The Phase 3 measurement and the LLM rewrite comparison, and the Phase 4 report, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, criteria L3 and S1-S3 and the new-call guard, the small-document re-test's alternating order and latency gate, Phase 6's final-look guard, length flags, paired comparison and per-arm configuration, committed results without question text |
+| `test_phase3_eval.py` | 31 | 21 | The Phase 3 measurement and the LLM rewrite comparison, and the Phase 4 report, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, criteria L3 and S1-S3 and the new-call guard, the small-document re-test's alternating order and latency gate, Phase 6's final-look guard, length flags, paired comparison and per-arm configuration, committed results without question text, and the committed holdout summary recomputed from its per-question verdicts |
 | `test_context_builder.py` | 13 | 13 | v4 Phase 4: pages rebuilt from overlapping chunks, neighbours on the same page (two when a list continues), the 12-chunk cap, an unchanged context when no neighbour is added, the small-document limit, the retriever's intent gate and its switch, and the resume case end to end on a real store with a fake LLM: on the shipped path a skills list spanning chunks reaches the model whole only with the list context (28 of 30 skills without it); with small-document mode on (the default), the whole document and "whole document" in the sources; the 2,000-token limit; the switch |
 | `test_repo_ingestion.py` | 47 | 22 | URL parsing and rejection, path traversal, symlink entries, archive filtering, size/count/bomb limits, repository metadata |
 | `test_citations.py` | 25 | 25 | Location formatting per source type, path-vs-basename grouping, Markdown-safe rendering, location ordering |
@@ -305,7 +309,7 @@ python -m pytest tests/ -q
 | `test_store_eviction.py` | 3 | 3 | Eviction against real ChromaDB: stops Chroma, closes its files, deletes the store, drops stale BM25 entries |
 | `test_lazy_ocr_import.py` | 1 | 1 | EasyOCR is not imported until a page actually needs OCR |
 
-"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 562 passed, with 58 subtests, from 468 test functions.
+"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 567 passed, with 58 subtests, from 469 test functions.
 
 None of the benchmark tests assert on a measured, corpus-dependent number: they exercise the scoring and configuration code against fixed synthetic fixtures, since the actual benchmark numbers in [Evaluation](#evaluation) are measurements, not invariants, and move if the corpus does.
 
@@ -467,24 +471,46 @@ Documents and repositories can be combined in one chat.
 
 ## Evaluation
 
-> **Current results are v3; the figures in the rest of this section are v2.**
-> The v3 benchmark ([`benchmark/v3/`](benchmark/v3/README.md)) scores the
-> production retrieval path itself against span-level ground truth: 162
-> answerable and 19 unanswerable queries, frozen into a 70/30 dev/holdout split
-> before scoring. Against the previous pipeline, the current one (candidate pool
-> + reranker) measured, with paired 95% intervals:
->
-> | | dev (113) | holdout (49, scored once) |
-> |---|---|---|
-> | Hit@1 | 39.8 → 54.9 (+15.0 [+6.2, +23.9]) | 44.9 → 55.1 (+10.2 [−6.1, +26.5]) |
-> | Hit@5 | 73.5 → 81.4 (+8.0 [+1.8, +15.0]) | 73.5 → 89.8 (+16.3 [+6.1, +28.6]) |
-> | MRR@5 | 52.6 → 64.4 (+11.8 [+5.3, +18.1]) | 56.0 → 69.9 (+13.9 [+3.2, +24.8]) |
->
-> Full tables: [`benchmark/v3/RESULTS_phase12.md`](benchmark/v3/RESULTS_phase12.md); reasons:
-> [docs/DECISIONS.md](docs/DECISIONS.md). The v2 figures below predate the README
-> pin and the v3 changes and are kept for the record.
+### Final results (v4, holdout)
 
-The retrieval architecture above states what dense search and BM25 are each good at; this section measures it, on a real corpus, with a labelled query set and standard statistical tests — rather than leaving it as a design argument.
+54 questions were frozen before any scoring and kept out of every decision. They were looked at twice: once for retrieval after v3, and one last time at the end of v4 for retrieval and answers. Nothing in the pipeline was changed after that last look. Differences are paired over the same questions, with 95% bootstrap intervals, in points.
+
+**Answers.** The app before v4 against the app now, on the same 49 answerable and 5 unanswerable holdout questions:
+
+| Answers | Before v4 | Now | Difference, holdout | Difference, dev (113) |
+|---|---|---|---|---|
+| Fully correct | 65.3% (32/49) | **79.6%** (39/49) | +14.3 [+6.1, +24.5] | +9.7 [+2.7, +16.8] |
+| Wrongly refused | 26.5% (13/49) | **8.2%** (4/49) | −18.4 [−30.6, −8.2] | −13.3 [−20.4, −7.1] |
+| Grounded, of answers that make claims | 36/36 | 45/45 | 0 | +1.2 [0.0, +3.5] |
+| Unanswerable questions refused | 5/5 | 5/5 | 0 | 0 (14/14 both) |
+
+**Retrieval.** The pipeline before v3 (no reranker) against the pipeline now:
+
+| Retrieval | Before v3 | Now | Difference, holdout (49) | Difference, dev (113) |
+|---|---|---|---|---|
+| Hit@5 | 73.5% | **89.8%** | +16.3 [+6.1, +28.6] | +10.6 [+4.4, +17.7] |
+| Hit@1 | 44.9% | 53.1% | +8.2 [−8.2, +24.5] | +17.7 [+8.8, +26.5] |
+| MRR@5 | 0.560 | 0.684 | +12.3 [+2.2, +22.7] | +14.4 [+7.8, +21.1] |
+| Recall@20 | 81.3% | 89.5% | +8.2 [+2.0, +16.3] | +6.2 [+1.8, +11.1] |
+
+Read these numbers with their limits:
+
+- **The grader is an AI** (`gemini-3.7-flash` with a pinned rubric). Another AI (Claude) cross-checked it on 20 dev questions. No person validated it. It is known to be lenient about incomplete answers, so the absolute "fully correct" rates are probably a little high; both versions were graded the same way.
+- **The gain is mostly fewer wrong refusals.** 10 answers improved and none got worse; 9 of the 10 had been refused before.
+- **Multi-part questions are still weak.** 4 of the 9 multi-part holdout questions were fully correct, the same as before v4. All the needed parts reached the top 5 for only 4 of 9 (dev: 3 of 15).
+- **The Hit@1 gain on holdout is not conclusive** (its interval includes 0). v4's typo correction showed no gain on holdout: Hit@5 did not change, and one question fell from rank 1 to rank 4.
+- **The samples are small.** 5 of 5 refusals and 45 of 45 grounded answers do not show that failures never happen, and the judge check contained no ungrounded answer to test the judge on.
+- **One corpus.** Every question is about `psf/requests` and three documents, asked as the first message of a chat.
+
+Full numbers: [answers](benchmark/v3/generation/README.md#final-results-holdout), [retrieval](benchmark/v3/RESULTS.md), and the reasoning in [docs/DECISIONS.md](docs/DECISIONS.md) (v4 Phase 6).
+
+### Earlier evaluation (v2, kept for the record)
+
+> The rest of this section is the older v2 evaluation. It measures the retriever
+> before the reranker, with file-level labels for code, and predates the v3 and
+> v4 changes.
+
+This round asked what dense search and BM25 are each good at, and measured it, on a real corpus, with a labelled query set and standard statistical tests — rather than leaving it as a design argument.
 
 The evaluation ran in two rounds. Expanding the corpus and query set between them reversed two conclusions from the first round: a "ceiling effect" on the document bucket turned out to be substantially a ground-truth artifact, and a candidate fix for [the mechanism described below](#the-diagnosed-mechanism-equal-weight-rrf-interleaving) (`final_k=8`) turned out to match dense-only exactly, once the comparison controlled for context budget. Everything below reports the final round only, so the numbers here — not any earlier draft — are the ones to trust.
 
@@ -610,13 +636,16 @@ Full methodology, per-category breakdowns and the pre-registration log are in [`
 
 ## Known limitations
 
-- **Evaluation scope.** The retrieval evaluation covers one repository (`psf/requests`), one embedding model (`all-MiniLM-L6-v2`) and one chunking configuration. Nothing in it transfers automatically to a different repository, language or embedder.
-- **Both headline comparisons are statistically underpowered.** Bucket 1 has 3 discordant pairs and Bucket 2 has 4, both below the 6 needed for significance at the effect sizes observed — the evaluation characterises retrieval behaviour precisely, it does not establish that hybrid beats or loses to dense-only on aggregate.
-- **Answer quality is not scored yet.** The scores in Evaluation measure retrieved evidence, not final answers. A generation eval harness now exists (`benchmark/v3/generation/`: the production chain, graded by a Gemini judge with a pinned rubric, with every call cached). Its first real run, the dev baseline, is pending.
+- **Evaluation scope.** The evaluation covers one repository (`psf/requests`), one embedding model (`all-MiniLM-L6-v2`) and one chunking configuration. Nothing in it transfers automatically to a different repository, language or embedder.
+- **The v2 comparisons are statistically underpowered.** Bucket 1 has 3 discordant pairs and Bucket 2 has 4, both below the 6 needed for significance at the effect sizes observed — the evaluation characterises retrieval behaviour precisely, it does not establish that hybrid beats or loses to dense-only on aggregate.
+- **Answers are graded by an AI, not by people.** A Gemini judge scored them and another AI (Claude) cross-checked it on 20 questions. See [Final results](#final-results-v4-holdout).
+- **Multi-part questions are weak.** A question that needs several separate passages often gets only some of them: 4 of 9 were fully correct on holdout, 2 of 15 on dev. The options tried for this (splitting the question, a wider candidate pool) did not pass their criteria, so none is on.
+- **The holdout is used up.** Any new tuning needs a new held-out question set before its result can be trusted.
+- **Follow-up questions are not evaluated.** Every benchmark question is the first message of a chat; the step that rewrites follow-ups is unmeasured.
 - **One query's ranking is not reproducible run-to-run** (traced to Chroma rewriting its own SQLite file on open/query), giving Bucket 1 Hit@1 a ±1-query band.
 - **The embedding model is trained on prose, not code.** `all-MiniLM-L6-v2` is weaker at code semantics than a code-specific model, which is part of why the lexical side matters for repositories.
 - **Repository size is bounded.** Ingestion refuses above 3,000 indexable files, and well before that limit, embedding time on CPU becomes the practical constraint — a large repository produces tens of thousands of chunks and takes minutes to index.
-- **Retrieval breadth.** Five chunks are supplied per answer, which suits targeted questions; broad architectural questions over a large repository see only a small slice of the corpus.
+- **Retrieval breadth.** Five chunks are supplied per answer (up to 12 for list and summary questions), which suits targeted questions; broad architectural questions over a large repository see only a small slice of the corpus.
 - **No file-tree representation.** File contents are indexed, not the directory structure, though a lexically relevant top-level README is preferentially surfaced when one exists (see [Retrieval architecture](#retrieval-architecture)).
 - **Single-user, session-scoped.** Chat state lives in Streamlit session state and does not survive a restart; the chat's on-disk Chroma directory is not cleaned up when this happens, so a long-running deployment accumulates orphaned per-chat stores over time.
 
@@ -631,7 +660,8 @@ Full methodology, per-category breakdowns and the pre-registration log are in [`
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` (384-dim, CPU) |
 | Vector database | ChromaDB |
 | Lexical retrieval | `rank_bm25` (Okapi BM25) |
-| Fusion | Reciprocal Rank Fusion |
+| Fusion | Min-max score fusion |
+| Reranker | `cross-encoder/ms-marco-MiniLM-L6-v2` (CPU) |
 | Orchestration | LangChain, LangChain Community, LangChain HuggingFace, LangChain Text Splitters |
 | PDF | PyPDFLoader, PyMuPDF |
 | OCR | EasyOCR |
@@ -644,15 +674,14 @@ Full methodology, per-category breakdowns and the pre-registration log are in [`
 ## Roadmap
 
 - **Vocabulary-mismatch retrieval** — `doc_paraphrase` queries score 20% across every retrieval method in the current evaluation, retrieving the right document but the wrong section; the evaluation's own conclusion is that this, not exact-match failure, is where retrieval work would actually pay off
-- **Answer-quality evaluation**: the harness is built (`benchmark/v3/generation/`); the dev baseline and the Phase 2b prompt change are measured. The judge check was labelled by Claude (an AI): a cross-model check, not human validation. The improvements planned in `docs/ROADMAP_v4.md` follow
+- **Multi-part questions** — the weakest area in the final evaluation; the wider candidate pool needs a faster reranker or more CPU to fit the time budget
+- **Human validation of the answer grades**, and a new held-out question set for any further tuning
 - **A properly-powered significance test** — both evaluation buckets sit below the discordant-pair count needed for significance; settling the dense-vs-hybrid question would need a larger query set or a corpus where the methods diverge more
 - **Per-query BM25 relevance gating** — a pre-registered test showed a promising but statistically inconclusive gain on the document bucket (87.2% → 92.3%, n=39); worth revisiting with more data before adopting
-- **Reranker** — a cross-encoder second stage, evaluated against the existing query set rather than assumed to help
 - **Repository manifest document** — a synthetic index of file paths so structural questions about a repository have something to retrieve
 - **Code-specific embeddings** — a model trained on code, to strengthen the dense half for repositories
 - **Streaming responses** — token-by-token generation for lower perceived latency
 - **Persistent storage** — chat history and metadata surviving restarts, and cleanup of orphaned per-chat vector stores
-- **Docker + hosted demo**
 
 ---
 
