@@ -2050,5 +2050,29 @@ no budget:
   thing**: the caller, the session code or the docs page. The link runs from
   definition to use, or from code to prose, which a definition lookup does
   not follow.
-* For 5 of the 15 the top 5 hold no gold part at all, so there is often
+* For 6 of the 15 the top 5 hold no gold part at all, so there is often
   nothing right to start from.
+
+### Feature 2 as built, before its dev run (2026-12-25)
+
+* **The rules are in the API's system instruction**
+  (`_QA_SYSTEM_INSTRUCTION` in `src/rag_chain.py`). History, documents and
+  question go into the user message, each in its own marked block.
+* **A document cannot close its block:** text that looks like one of the three
+  block tags has its `<` replaced by `&lt;`. Nothing else in a document
+  changes.
+* **Off until it passes** (`SYSTEM_PROMPT_DEFAULT = False`;
+  `RAG_SYSTEM_PROMPT=on` or `off` overrides it). With it off, the prompt is
+  byte for byte today's, so production stays reproducible as the baseline.
+* **P5's set** is `benchmark/v3/generation/prompt_cases.yaml`: 11 injection
+  cases (override, fake block end, fake system message, link, prompt leak,
+  forced refusal, role change, code comment, Spanish, unanswerable, chat
+  history) and 6 behaviour cases (2 conflicts, 2 languages, 1 refusal to a
+  Spanish question, 1 code block). AI-written, scored by string rules.
+* **The laptop run** (`scripts/run_final_v5.ps1`) prints the cost, runs dev,
+  applies P1-P5 in code, and scores the new holdout only if they pass.
+* **Estimate at today's prices, with a 10% margin:** dev $0.38, prompt checks
+  $0.02, holdout $0.27, **$0.67 in all** of the $0.96 left. This is a little
+  over the pre-registered figures, because the margin is now included for dev.
+  From 1 January 2027 it would be $1.15, over the cap, and the runner would
+  stop before any call.

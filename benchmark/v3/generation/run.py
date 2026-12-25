@@ -65,7 +65,7 @@ ANSWER_MODEL = "gemini-3.5-flash-lite"          # production default (Dockerfile
 LITE_JUDGE = "gemini-3.5-flash-lite"
 STRONG_JUDGES = ("gemini-3.7-flash", "gemini-3.5-flash")   # first one the key can use
 STRONG_JUDGE_LIMIT_USD = 1.50
-MAX_TOTAL_USD = 2.00                     # the whole v4 plan's eval spend (raised from ~$1)
+MAX_TOTAL_USD = 2.50                     # all eval spend, v4 included (v4's own cap was $2.00)
 
 PILOT_QTYPES = ("exact_identifier", "paraphrase", "list_all", "multi_hop", "unanswerable",
                 "keyword", "misspelled", "repo_identity")
@@ -469,13 +469,15 @@ def answer_prompt_hash() -> str:
     import hashlib
 
     from src import rag_chain
-    blob = (f"{rag_chain._QA_TEMPLATE}\0{rag_chain._CONVERSATIONAL_SYSTEM_PROMPT}"
+    answer = (f"{rag_chain._QA_SYSTEM_INSTRUCTION}\0{rag_chain._QA_USER_TEMPLATE}"
+              if rag_chain.system_prompt_enabled() else rag_chain._QA_TEMPLATE)
+    blob = (f"{answer}\0{rag_chain._CONVERSATIONAL_SYSTEM_PROMPT}"
             f"\0{rag_chain._CONTEXTUALIZE_TEMPLATE}")
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 def parse_prices(items: list[str] | None) -> dict:
-    prices = dict(L.PRICES)
+    prices = L.prices_on(L.today_utc())
     for item in items or []:
         model, _, pair = item.partition("=")
         p_in, _, p_out = pair.partition(",")
