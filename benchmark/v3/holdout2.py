@@ -16,7 +16,6 @@ There is no re-freeze: a changed set is a new holdout with a new name.
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 

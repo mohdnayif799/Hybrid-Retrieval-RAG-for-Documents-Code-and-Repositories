@@ -2012,3 +2012,43 @@ dev $0.33, feature 1 on dev up to $0.28, holdout $0.25-0.27.
   $0.75 / $3.75 to $1.50 / $7.50 per 1M tokens on 1 January 2027. At the new
   price the full plan does not fit under the cap, so the runner prices each
   call by its date, prints the estimate first, and stops at the cap.
+
+### Feature 1 result: definition lookup FAILS the retrieval bar, stays off (2026-12-25)
+
+Dev, sandbox, no cost (`benchmark/v3/definition_compare.py` →
+`results_definitions_dev.json`).
+
+| | Today | D1, word overlap | D2, cross-encoder |
+|---|---|---|---|
+| Multi-part questions with every part in context (need 6/15) | 3 | **3** | **4** |
+| Other questions that lose a gold part (R2) | | 0 | 0 |
+| Questions that get extra chunks, of 127 | | 67 | 78 |
+| Added tokens, median | | 570 | 599 |
+| Added time on Cloud Run, median (limit 1.0 s) | | 0.007 s | 0.598 s |
+
+**R1 fails, so there is no answer run and the feature stays off**
+(`DEFINITION_MODE = "off"`; the code and its tests stay in the repository,
+like Phase 5b's).
+
+**Why: the missing part is usually not a definition of something the top
+chunks use.** An exploratory ceiling check on the same 15 questions counted
+complete questions if *every* reachable chunk were added, with no scoring and
+no budget:
+
+| Added to today's top 5 | Complete | Mean chunks |
+|---|---|---|
+| Definitions, names defined in up to 3 places (as built) | 4/15 | 20 |
+| Definitions, any name | 4/15 | 25 |
+| ... and the two chunks after each definition | 4/15 | 57 |
+| Definitions of names in the top 10 or top 20 chunks | 4/15 | 36-48 |
+| Two hops | 6/15 | 76 |
+| The reranker's 20 candidates, no definitions | 5/15 | 20 |
+
+* No scorer or setting can pass within a 4-chunk budget. Two hops reach the
+  bar only by adding about 70 chunks.
+* The missing chunks are mostly **other places that use or describe the same
+  thing**: the caller, the session code or the docs page. The link runs from
+  definition to use, or from code to prose, which a definition lookup does
+  not follow.
+* For 5 of the 15 the top 5 hold no gold part at all, so there is often
+  nothing right to start from.

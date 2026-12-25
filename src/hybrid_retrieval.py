@@ -105,6 +105,14 @@ WIDE_RERANK_K    = 40
 WIDE_K           = 8
 MULTI_PART_MODES = ("off", "split", "wide", "wide_lite")
 _MULTI_PART_ENV_SWITCH = "RAG_MULTI_PART"
+# Definition lookup (src/definition_lookup.py, docs/DECISIONS.md "After v4"):
+# after reranking, chunks that define identifiers used in the top chunks are
+# added at the end of the context, within a fixed token budget.
+# "off" | "overlap" (best by BM25 against the question) | "rerank" (best by the
+# cross-encoder, at most 12 more pairs). RAG_DEFINITIONS overrides it.
+DEFINITION_MODE  = "off"
+DEFINITION_MODES = ("off", "overlap", "rerank")
+_DEFINITION_ENV_SWITCH = "RAG_DEFINITIONS"
 # RERANK_TOP_K (20) and RERANK_BUDGET_S (3 s) live in src/reranker.py.
 
 # Legacy constants of the pre-v3 pipeline (MMR + RRF). Not used by the default
@@ -506,6 +514,8 @@ class HybridRetriever(BaseRetriever):
     multi_part_mode: str = MULTI_PART_MODE
     multi_part_k: int = MULTI_PART_K
     decomposer: Any = None
+    # Second hop to the definitions of names used in the top chunks.
+    definition_mode: str = DEFINITION_MODE
     log_stream: Any = None
 
     # ── query understanding ──────────────────────────────────────────────────
@@ -547,6 +557,47 @@ class HybridRetriever(BaseRetriever):
             index = NeighbourIndex(docs)
             self.bm25_index.neighbour_index = index
         return index
+
+    def _definition_index(self):
+        """Names to defining chunks, built once per store like the others."""
+        if self.bm25_index is None:
+            return None
+        index = getattr(self.bm25_index, "definition_index", None)
+        if index is None:
+            docs = getattr(self.bm25_index, "documents", None)
+            if not docs:
+                return None
+            from src.definition_lookup import DefinitionIndex
+
+            index = DefinitionIndex(docs)
+            self.bm25_index.definition_index = index
+        return index
+
+    def _definitions(self, query: str, top: list[Document], budget_s: float) -> list[Document]:
+        """Chunks to add: definitions of what ``top`` uses, best first."""
+        from src import definition_lookup as DL
+
+        index = self._definition_index()
+        if index is None or not top:
+            return []
+        found = DL.candidates(top, index)
+        if not found:
+            return []
+        keys = {chunk_key(d) for d in found}
+        scored = self.bm25_index.search_within(
+            query, lambda d: chunk_key(d) in keys, k=DL.MAX_SCORED)
+        if self.definition_mode == "rerank" and self.reranker is not None:
+            order = [d for d, _ in scored]
+            have = {chunk_key(d) for d in order}
+            order += [d for d in found if chunk_key(d) not in have]
+            order = order[: DL.MAX_SCORED]
+            try:
+                scores = self.reranker.score(query, [d.page_content for d in order],
+                                             budget_s=max(0.0, budget_s))
+                scored = list(zip(order, scores))
+            except RerankFailed:
+                pass                     # out of time: keep the BM25 order
+        return DL.select(scored)
 
     # ── stage 1: candidate pool ──────────────────────────────────────────────
 
@@ -680,6 +731,10 @@ class HybridRetriever(BaseRetriever):
                 from src.context_builder import expand_with_neighbours
 
                 results = expand_with_neighbours(results, index)
+        elif self.definition_mode != "off":
+            # List and summary questions already get a larger context above.
+            left = self.rerank_budget_s - (rerank_ms or 0) / 1000
+            results = results + self._definitions(query, results, left)
 
         log_retrieval(pool_size=pool_size, reranked=reranked,
                       rerank_ms=rerank_ms, top1_score=top1, fallback=fallback,
@@ -840,6 +895,11 @@ def build_hybrid_retriever(chroma_dir: str) -> HybridRetriever:
         list_context["multi_part_mode"] = "off"
     if os.environ.get("RAG_TYPO_CORRECTION", "on").strip().lower() in {"off", "0", "false", "no"}:
         list_context["correct_typos"] = False        # v4 Phase 3 off (Phase 6's baseline arm)
+    definitions = os.environ.get(_DEFINITION_ENV_SWITCH, "").strip().lower()
+    if definitions in DEFINITION_MODES:
+        list_context["definition_mode"] = definitions
+    elif definitions in {"0", "false", "no"}:
+        list_context["definition_mode"] = "off"
     return HybridRetriever(vector_store=store, bm25_index=bm25_index,
                            reranker=get_reranker(), corpus_size=chunk_count, **list_context)
 
