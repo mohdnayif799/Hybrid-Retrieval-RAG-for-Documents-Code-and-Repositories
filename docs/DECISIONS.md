@@ -2200,6 +2200,10 @@ leaves room):
 prompt everywhere: as wrong and not grounded if the answer is the new
 prompt's, as correct and grounded if it is production's.
 
+**Same chunks for every prompt.** The run lifts the reranker's 3 s limit. A
+busy computer can go over it, and the prompts would then be compared on
+different chunks. (Found in a dry run with a fake model, before the real run.)
+
 **Also run, reported only:** the 17 earlier prompt cases (11 injection, 6 for
 conflicts, language and code) on all three prompts.
 
@@ -2209,3 +2213,23 @@ spent. The runner prints its estimate before any call.
 **Separately:** if a markdown image in an answer would load from the internet
 when the app shows it, that is blocked, with tests, whatever the prompt round
 decides.
+
+### Images in answers are blocked (2026-12-25)
+
+**Checked in a browser:** Streamlit draws a markdown image by loading its
+address. `![x](http://...)` in an answer made the visitor's browser call that
+server. This held for inline and reference images, inside links, tables and
+colour directives. The source previews did the same with document text, so a
+document needed no help from the model.
+
+**Now no image is drawn** in answers, replayed answers or source previews.
+`src/answer_display.py` turns `![` into `! [` where an image could start, so the
+text and the address stay readable as a plain link. It does not try to tell
+code from prose, because text can be written to look like code to a scanner and
+still be drawn as an image. Code such as `vec![1, 2]` is normally left alone; a
+markdown image inside a code block gets the extra space.
+
+**After the fix** the browser requests none of the 16 forms that loaded before,
+or of two more hidden behind fake code blocks. The committed
+browser check (`scripts/ui_sources_check.js`) also fails without the fix.
+Ordinary links can still be clicked.

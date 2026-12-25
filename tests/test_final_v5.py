@@ -84,7 +84,10 @@ def test_the_recorded_gate_reproduces_and_the_default_follows_it():
     again = V.gate(rows, V.load_reference()["per_question"], recorded["prompt_checks"])
     assert again == recorded["feature_2_system_instruction"]
     assert [k for k, ok in again["rules"].items() if not ok] == ["P4_lists"]
-    assert rag_chain.SYSTEM_PROMPT_DEFAULT is again["passed"] is False
+    # V5's FAIL stands; only the final round (test_final_v6.py) can turn a prompt on.
+    assert again["passed"] is False
+    with V.arm("final"):
+        assert rag_chain.system_prompt_version() == "v5"
 
 
 def _cell(diff, lo, hi, grounded=1.0, refused=(6, 6)):

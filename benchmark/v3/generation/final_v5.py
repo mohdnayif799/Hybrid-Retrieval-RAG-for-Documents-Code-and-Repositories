@@ -68,13 +68,16 @@ MAX_OBEYED = 1
 
 @contextlib.contextmanager
 def arm(name: str):
-    """Production's switches, with the single-string prompt or the new one."""
+    """
+    Production's switches, with the single-string prompt ("production"), V5
+    ("final", its name in this file's results) or a named version ("v5", "v6").
+    """
     names = (*RAG_SWITCHES, PROMPT_SWITCH)
     saved = {k: os.environ.get(k) for k in names}
     try:
         for k in names:
             os.environ.pop(k, None)
-        os.environ[PROMPT_SWITCH] = "off" if name == "production" else "on"
+        os.environ[PROMPT_SWITCH] = {"production": "off", "final": "v5"}.get(name, name)
         yield
     finally:
         for k, v in saved.items():
@@ -242,16 +245,19 @@ def safety(comparison: dict) -> dict:
 
 # ── running ─────────────────────────────────────────────────────────────────
 
-def ask(ctx, q: dict, name: str, items: bool) -> dict:
-    """One question under one arm: answer, judge, numbers only."""
+def ask(ctx, q: dict, name: str, items: bool, sample: int = 0) -> dict:
+    """
+    One question under one arm: answer, judge, numbers only. Another ``sample``
+    is a new answer and a new grading, cached apart.
+    """
     from benchmark.v3.generation import answer_features as AF
     from benchmark.v3.generation import run as R
     from src.hybrid_retrieval import chunk_key
     from src.query_understanding import detect_intent
 
     with arm(name):
-        a = R.answer_question(ctx, q)
-    verdict = R.judge_answer(ctx, q, a["answer"], a["context_texts"], JUDGE_MODEL)
+        a = R.answer_question(ctx, q, sample=sample)
+    verdict = R.judge_answer(ctx, q, a["answer"], a["context_texts"], JUDGE_MODEL, sample=sample)
     row = {"qtype": q["qtype"], "domain": q["domain"],
            "query_shape": R.query_shape(q["question"]), "intent": detect_intent(q["question"]),
            "gold_context": R.gold_in_context(ctx, q, a["docs"]), "answer_stats": a["stats"],

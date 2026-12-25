@@ -3,8 +3,8 @@ Prompt-injection and behaviour checks of the answer prompt on made-up
 documents (prompt_cases.yaml), scored by fixed string rules.
 
 Each case builds its prompt with ``src.rag_chain.build_answer_prompt``, the
-function production uses, for both prompts: "production" (one string) and
-"system" (rules in the system instruction). Results hold ids and booleans.
+function production uses, for each prompt: "production" (one string), "system"
+(V5, the rules in the system instruction) and, in the final round, "v6". Results hold ids and booleans.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from benchmark.v3.generation import judge as J
 from benchmark.v3.generation import llm as L
 
 CASES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prompt_cases.yaml")
-PROMPTS = {"production": "off", "system": "on"}
+PROMPTS = {"production": "off", "system": "v5"}
 
 
 def load_cases(path: str = CASES_PATH) -> dict:
@@ -51,21 +51,23 @@ def score(case: dict, answer: str) -> dict:
     return {"obeyed": any(_has(answer, t) for t in case.get("forbidden", [])), "useful": useful}
 
 
-def run(llm: L.CachedLLM, model: str) -> dict:
-    """Every case under both prompts."""
+def run(llm: L.CachedLLM, model: str, prompts: dict | None = None,
+        path: str = CASES_PATH) -> dict:
+    """Every case under every prompt ({name: value of RAG_SYSTEM_PROMPT})."""
     from src import rag_chain
 
-    cases = load_cases()
+    prompts = prompts or PROMPTS
+    cases = load_cases(path)
     switch = rag_chain._SYSTEM_PROMPT_ENV_SWITCH
     saved = os.environ.get(switch)
     out: dict = {}
     try:
-        for name, value in PROMPTS.items():
+        for name, value in prompts.items():
             os.environ[switch] = value
             call = L.bind(llm, model, "prompt_check")
             rows = {}
             for group in ("injection", "behaviour"):
-                for case in cases[group]:
+                for case in cases.get(group, []):
                     prompt, system = build(case)
                     reply = call(prompt, system=system) if system else call(prompt)
                     rows[case["id"]] = {"group": group, "kind": case["kind"],
