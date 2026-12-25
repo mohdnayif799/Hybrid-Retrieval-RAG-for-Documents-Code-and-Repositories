@@ -1,0 +1,741 @@
+# Second holdout for the v3 corpus ("holdout2"), written for the after-v4 work.
+#
+# AI-WRITTEN, NOT HUMAN VALIDATED: the questions, the gold spans and the
+# answerable/unanswerable labels were all written by an AI (claude-ai) from the
+# corpus text. Nobody has checked them by hand.
+#
+# The author had read the plan for both features (definition lookup, system
+# instruction) but no feature code existed, and no retrieval or answer was run
+# on any of these questions before the freeze.
+#
+# Same corpus and same gold format as queries.yaml (benchmark/v3/gold.py).
+# Frozen by holdout2_manifest.json. Never tune on it: it is scored once, by
+# benchmark/v3/generation/final_v5.py, with --final-look.
+
+version: 1
+labeler: claude-ai (AI-written, not human validated)
+queries:
+  - id: h2-m01
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: Which login files does the library look for in my home folder, and what does it do if the one it finds
+      is broken?
+    gold:
+      - file: src/requests/utils.py
+        anchor: 'NETRC_FILES: Final = (".netrc", "_netrc")'
+        evidence: _netrc
+        part: files
+      - file: docs/user/authentication.rst
+        anchor: Requests will search for the netrc file at `~/.netrc`, `~/_netrc`
+        evidence: _netrc
+        part: files
+      - file: docs/user/quickstart.rst
+        anchor: parameter. Requests will search for the netrc file at `~/.netrc`, `~/_netrc`
+        evidence: _netrc
+        part: files
+      - file: src/requests/utils.py
+        anchor: '            # If there was a parsing error or a permissions issue reading the file,'
+        until: '            if raise_errors:'
+        evidence: skip netrc auth
+        part: broken
+    notes: NETRC_FILES names .netrc and _netrc; a parse error is skipped silently unless errors were asked for.
+  - id: h2-m02
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: What encoding is assumed for a JSON reply whose header names no charset, and how does .json() work
+      out the encoding when none is set?
+    gold:
+      - file: src/requests/utils.py
+        anchor: '        # Assume UTF-8 based on RFC 4627'
+        until: '        return "utf-8"'
+        evidence: utf-8
+        part: assumed
+      - file: src/requests/models.py
+        anchor: '            # No encoding set. JSON RFC 4627 section 3 states we should expect'
+        until: '            encoding = guess_json_utf(self.content)'
+        evidence: guess_json_utf
+        part: detect
+      - file: src/requests/utils.py
+        anchor: '    # JSON always starts with two ASCII characters, so detection is as'
+        until: '    # determine the encoding. Also detect a BOM, if present.'
+        evidence: counting the nulls
+        part: detect
+    notes: get_encoding_from_headers returns utf-8 for application/json; json() calls guess_json_utf, which counts
+      null bytes.
+  - id: h2-m03
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: What does closing a session do to its adapters, and what does an adapter get rid of when it is closed?
+    gold:
+      - file: src/requests/sessions.py
+        anchor: '        """Closes all adapters and as such the session"""'
+        evidence: Closes all adapters
+        part: session
+      - file: src/requests/adapters.py
+        anchor: '        """Disposes of any internal state.'
+        until: '        which closes any pooled connections.'
+        evidence: PoolManager
+        part: adapter
+    notes: Session.close closes every adapter; HTTPAdapter.close clears the PoolManager and any ProxyManager.
+  - id: h2-m04
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: With a SOCKS proxy, where do the user name and password come from, and what error appears if SOCKS
+      support is not installed?
+    gold:
+      - file: src/requests/adapters.py
+        anchor: '            username, password = get_auth_from_url(proxy)'
+        evidence: get_auth_from_url(proxy)
+        part: login
+      - file: docs/user/advanced.rst
+        anchor: '        ''http'': ''socks5://user:pass@host:port'','
+        evidence: user:pass
+        part: login
+      - file: src/requests/adapters.py
+        anchor: '        raise InvalidSchema("Missing dependencies for SOCKS support.")'
+        evidence: InvalidSchema
+        part: missing
+    notes: proxy_manager_for reads them from the proxy URL with get_auth_from_url; the fallback SOCKSProxyManager
+      raises InvalidSchema.
+  - id: h2-m05
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: What happens if I set a cookie to None in the jar, and which domains and paths are affected by default?
+    gold:
+      - file: src/requests/cookies.py
+        anchor: '        # support client code that unsets cookies by assignment of a None value:'
+        until: '            remove_cookie_by_name('
+        evidence: remove_cookie_by_name
+        part: unset
+      - file: src/requests/cookies.py
+        anchor: '    """Unsets a cookie by name, by default over all domains and paths.'
+        evidence: all domains and paths
+        part: scope
+    notes: set() removes the cookie by name; remove_cookie_by_name works over all domains and paths unless told
+      otherwise.
+  - id: h2-m06
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: After digest login has worked once, how does the next request avoid another 401, and how is the count
+      of uses written into the header?
+    gold:
+      - file: src/requests/auth.py
+        anchor: '        # If we have a saved nonce, skip the 401'
+        until: '            _digest_auth = self.build_digest_header('
+        evidence: skip the 401
+        part: reuse
+      - file: src/requests/auth.py
+        anchor: '        ncvalue = f"{self._thread_local.nonce_count:08x}"'
+        evidence: 08x
+        part: count
+      - file: src/requests/auth.py
+        anchor: '            base += f'', qop="auth", nc={ncvalue}, cnonce="{cnonce}"'''
+        evidence: nc={ncvalue}
+        part: count
+    notes: __call__ sends the digest header up front when a nonce is saved; the count is nc, an 8-digit hex number.
+  - id: h2-m07
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: Can one call both stream its body and attach files, and what content type is set when the body is
+      just a dictionary?
+    gold:
+      - file: src/requests/models.py
+        anchor: '                raise NotImplementedError('
+        until: '                    "Streamed bodies and files are mutually exclusive."'
+        evidence: mutually exclusive
+        part: both
+      - file: src/requests/models.py
+        anchor: '                        content_type = "application/x-www-form-urlencoded"'
+        evidence: application/x-www-form-urlencoded
+        part: type
+      - file: docs/user/quickstart.rst
+        anchor: Typically, you want to send some form-encoded data
+        until: 'dictionary of data will automatically be form-encoded when the request is made::'
+        evidence: form-encoded
+        part: type
+    notes: prepare_body raises NotImplementedError for streamed body plus files; a dict becomes application/x-www-form-urlencoded.
+  - id: h2-m08
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: If I pass both json and data, which one is sent, and what goes wrong if the JSON contains a NaN?
+    gold:
+      - file: src/requests/models.py
+        anchor: '        if not data and json is not None:'
+        evidence: if not data
+        part: which
+      - file: docs/user/quickstart.rst
+        anchor: Note, the ``json`` parameter is ignored if either ``data`` or ``files`` is passed.
+        evidence: ignored
+        part: which
+      - file: src/requests/models.py
+        anchor: '                body = complexjson.dumps(json, allow_nan=False)'
+        until: '                raise InvalidJSONError(ve, request=self)'
+        evidence: InvalidJSONError
+        part: nan
+    notes: json is only used when data is empty; dumps(allow_nan=False) turns NaN into InvalidJSONError.
+  - id: h2-m09
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: How is a Link header cut up into separate entries, and what name does an entry get if it has no rel
+      value?
+    gold:
+      - file: src/requests/utils.py
+        anchor: '    for val in re.split(", *<", value):'
+        evidence: re.split
+        part: split
+      - file: src/requests/models.py
+        anchor: '                key = link.get("rel") or link.get("url")'
+        evidence: link.get("url")
+        part: key
+    notes: parse_header_links splits on commas before <; Response.links falls back to the url as the key.
+  - id: h2-m10
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: At what point are the headers I pass in checked, and what makes one of them get rejected?
+    gold:
+      - file: src/requests/models.py
+        anchor: '                # Raise exception on invalid header value.'
+        until: '                check_header_validity(header)'
+        evidence: check_header_validity
+        part: when
+      - file: src/requests/utils.py
+        anchor: '    """Verifies that header parts don''t contain leading whitespace'
+        until: '    reserved characters, or return characters.'
+        evidence: leading whitespace
+        part: why
+      - file: src/requests/utils.py
+        anchor: '            f"Invalid leading whitespace, reserved character(s), or return "'
+        until: '            f"character(s) in header {header_kind}: {header_part!r}"'
+        evidence: leading whitespace
+        part: why
+    notes: prepare_headers calls check_header_validity; leading whitespace, reserved or return characters, or a
+      wrong type raise InvalidHeader.
+  - id: h2-m11
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: Which error means the connection could not be made in time, which one means the server went quiet,
+      and which one covers both?
+    gold:
+      - file: src/requests/exceptions.py
+        anchor: 'class ConnectTimeout(ConnectionError, Timeout):'
+        until: '    """The request timed out while trying to connect to the remote server.'
+        evidence: ConnectTimeout
+        part: connect
+      - file: src/requests/exceptions.py
+        anchor: 'class ReadTimeout(Timeout):'
+        until: '    """The server did not send any data in the allotted amount of time."""'
+        evidence: ReadTimeout
+        part: read
+      - file: src/requests/exceptions.py
+        anchor: '    Catching this error will catch both'
+        until: '    :exc:`~requests.exceptions.ReadTimeout` errors.'
+        evidence: catch both
+        part: both
+    notes: ConnectTimeout, ReadTimeout, and their common parent Timeout.
+  - id: h2-m12
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: What has to be true for a reply to count as a redirect, and how is the text of its location header
+      decoded?
+    gold:
+      - file: src/requests/models.py
+        anchor: '        return "location" in self.headers and self.status_code in REDIRECT_STATI'
+        evidence: REDIRECT_STATI
+        part: test
+      - file: src/requests/sessions.py
+        anchor: '            location = location.encode("latin1")'
+        until: '            return to_native_string(location, "utf8")'
+        evidence: utf8
+        part: decode
+    notes: is_redirect needs a location header and a status in REDIRECT_STATI; get_redirect_target re-encodes latin1
+      and decodes utf8.
+  - id: h2-m13
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: Which kind of request does not follow redirects unless told to, and how do I get the request that
+      would have come next?
+    gold:
+      - file: docs/user/quickstart.rst
+        anchor: By default Requests will perform location redirection for all verbs except
+        until: HEAD.
+        evidence: HEAD
+        part: verb
+      - file: src/requests/sessions.py
+        anchor: '        kwargs.setdefault("allow_redirects", False)'
+        until: '        return self.request("HEAD", url, **kwargs)'
+        evidence: HEAD
+        part: verb
+      - file: src/requests/api.py
+        anchor: '    kwargs.setdefault("allow_redirects", False)'
+        until: '    return request("head", url, **kwargs)'
+        evidence: head
+        part: verb
+      - file: src/requests/models.py
+        anchor: '        """Returns a PreparedRequest for the next request in a redirect chain, if there is one."""'
+        evidence: next request
+        part: next
+      - file: src/requests/sessions.py
+        anchor: '        # If redirects aren''t being followed, store the response on the Request for Response.next().'
+        evidence: Response.next()
+        part: next
+    notes: HEAD defaults to allow_redirects False; Response.next holds the next PreparedRequest.
+  - id: h2-m14
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: In what forms can I give my own client certificate, and what happens if the key file path does not
+      exist?
+    gold:
+      - file: docs/user/advanced.rst
+        anchor: You can also specify a local cert to use as client side certificate, as a single
+        until: 'files'' paths::'
+        evidence: tuple
+        part: forms
+      - file: src/requests/sessions.py
+        anchor: '        #: SSL client certificate default, if String, path to ssl client'
+        until: '        #: cert file (.pem). If Tuple, (''cert'', ''key'') pair.'
+        evidence: Tuple
+        part: forms
+      - file: src/requests/sessions.py
+        anchor: '        :param cert: (optional) if String, path to ssl client cert file (.pem).'
+        until: '            If Tuple, (''cert'', ''key'') pair.'
+        evidence: Tuple
+        part: forms
+      - file: src/requests/adapters.py
+        anchor: '            if conn.key_file and not os.path.exists(conn.key_file):'
+        until: '                    f"Could not find the TLS key file, invalid path: {conn.key_file}"'
+        evidence: OSError
+        part: missing
+    notes: A single file or a (cert, key) tuple; cert_verify raises OSError for a missing key file.
+  - id: h2-m15
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: Is an address that is not http at all, such as mailto, altered while the request is prepared, and
+      what error comes up when it is sent?
+    gold:
+      - file: src/requests/models.py
+        anchor: '        # Don''t do any URL preparation for non-HTTP schemes like `mailto`,'
+        until: '            return'
+        evidence: non-HTTP schemes
+        part: prepare
+      - file: src/requests/sessions.py
+        anchor: '        raise InvalidSchema(f"No connection adapters were found for {url!r}")'
+        evidence: InvalidSchema
+        part: send
+    notes: prepare_url leaves non-HTTP schemes untouched; get_adapter raises InvalidSchema.
+  - id: h2-m16
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: When a web address is re-quoted, which percent escapes are undone first, and exactly which characters
+      are in that safe group?
+    gold:
+      - file: src/requests/utils.py
+        anchor: '    """Un-escape any percent-escape sequences in a URI that are unreserved'
+        until: '    characters. This leaves all reserved, illegal and non-ASCII bytes encoded.'
+        evidence: unreserved
+        part: rule
+      - file: src/requests/utils.py
+        anchor: '        # Unquote only the unreserved characters'
+        evidence: unreserved
+        part: rule
+      - file: src/requests/utils.py
+        anchor: 'UNRESERVED_SET: Final = frozenset('
+        until: '"0123456789-._~"'
+        evidence: 0123456789-._~
+        part: set
+    notes: requote_uri unquotes only unreserved characters; UNRESERVED_SET is letters, digits and -._~
+  - id: h2-m17
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: How is a numeric host address compared with the no-proxy list, and how is a prefix length like /24
+      turned into a mask?
+    gold:
+      - file: src/requests/utils.py
+        anchor: '            for proxy_ip in no_proxy_hosts:'
+        until: '                elif hostname == proxy_ip:'
+        evidence: is_valid_cidr
+        part: compare
+      - file: src/requests/utils.py
+        anchor: '    """Converts mask from /xx format to xxx.xxx.xxx.xxx'
+        until: '    bits = 0xFFFFFFFF ^ (1 << 32 - mask) - 1'
+        evidence: /xx format
+        part: mask
+    notes: should_bypass_proxies tests CIDR entries with address_in_network, else equality; dotted_netmask builds
+      the mask.
+  - id: h2-m18
+    category: multi_hop
+    qtype: multi_hop
+    domain: code
+    origin: v3
+    question: Which error do I get when the server sends a malformed chunk, and which one when I loop over the same
+      streamed body twice?
+    gold:
+      - file: src/requests/exceptions.py
+        anchor: 'class ChunkedEncodingError(RequestException):'
+        until: '    """The server declared chunked encoding but sent an invalid chunk."""'
+        evidence: ChunkedEncodingError
+        part: chunk
+      - file: src/requests/models.py
+        anchor: '                except ProtocolError as e:'
+        until: '                    raise ChunkedEncodingError(e)'
+        evidence: ChunkedEncodingError
+        part: chunk
+      - file: src/requests/exceptions.py
+        anchor: 'class StreamConsumedError(RequestException, TypeError):'
+        until: '    """The content for this response was already consumed."""'
+        evidence: StreamConsumedError
+        part: twice
+      - file: src/requests/models.py
+        anchor: '            raise StreamConsumedError()'
+        evidence: StreamConsumedError
+        part: twice
+    notes: ChunkedEncodingError and StreamConsumedError.
+  - id: h2-m19
+    category: multi_hop
+    qtype: multi_hop
+    domain: docs
+    origin: v3
+    question: In the solar pump feasibility study, what is the estimated cost and how soon does it pay for itself?
+    gold:
+      - file: V_SEM_3_to_5_units_ETCE.docx
+        anchor: 'Estimated cost: $1,200;'
+        evidence: $1,200
+        part: cost
+      - file: V_SEM_3_to_5_units_ETCE.docx
+        anchor: ROI within 3 years.
+        evidence: 3 years
+        part: payback
+    notes: 'One table cell: $1,200, ROI within 3 years.'
+  - id: h2-m20
+    category: multi_hop
+    qtype: multi_hop
+    domain: docs
+    origin: v3
+    question: What should I check if my laptop will not start, and what should I do if only one AirPod works?
+    gold:
+      - file: V_SEM_3_to_5_units_ETCE.docx
+        anchor: 'Laptop won’t turn on: Check charger, battery, power button.'
+        evidence: Check charger
+        part: laptop
+      - file: V_SEM_3_to_5_units_ETCE.docx
+        anchor: 'One AirPod not working: Clean AirPods and case; reconnect.'
+        evidence: Clean AirPods
+        part: airpod
+    notes: Two troubleshooting sections in two different sample manuals.
+  - id: h2-m21
+    category: multi_hop
+    qtype: multi_hop
+    domain: docs
+    origin: v3
+    question: Which moon makes its own magnetic field, and which moon was probably captured from the Kuiper Belt?
+    gold:
+      - file: space_planets_moons_advanced.txt
+        anchor: microbial life. Ganymede is the largest moon in the Solar System and is
+        until: larger than Mercury. It has its own intrinsic magnetic field.
+        evidence: intrinsic magnetic field
+        part: field
+      - file: space_planets_moons_advanced.txt
+        anchor: winds in the Solar System, exceeding 2,000 km/h. Triton, its largest
+        until: Kuiper Belt object.
+        evidence: captured
+        part: captured
+    notes: Ganymede and Triton.
+  - id: h2-m22
+    category: multi_hop
+    qtype: multi_hop
+    domain: docs
+    origin: v3
+    question: How hot is it on average on the surface of Venus, and how cold do nights get on Mercury?
+    gold:
+      - file: space_planets_moons_advanced.txt
+        anchor: direction, meaning it spins opposite to most planets. Its surface
+        until: temperature averages around 465°C
+        evidence: 465°C
+        part: venus
+      - file: space_planets_moons_advanced.txt
+        anchor: resonance. Daytime temperatures can exceed 430°C while nighttime
+        until: temperatures fall below −180°C.
+        evidence: −180°C
+        part: mercury
+    notes: 465 C and below -180 C.
+  - id: h2-m23
+    category: multi_hop
+    qtype: multi_hop
+    domain: docs
+    origin: v3
+    question: What does the softmax function give you, and which settings most affect how well a network performs?
+    gold:
+      - file: Deep_Learning_Unit1_Quick_Notes.pdf
+        anchor: 'Softmax: probability distribution for multi-class classification.'
+        evidence: probability distribution
+        part: softmax
+      - file: Deep_Learning_Unit1_Quick_Notes.pdf
+        anchor: Learning rate, epochs, batch size, hidden layers and neurons significantly affect model
+        evidence: batch size
+        part: settings
+    notes: Softmax on page 1 of the notes; hyperparameters on page 2.
+  - id: h2-m24
+    category: multi_hop
+    qtype: multi_hop
+    domain: docs
+    origin: v3
+    question: What can the space people keep between each other tell you, and what counts as communicating through
+      the voice apart from the words?
+    gold:
+      - file: V_SEM_3_to_5_units_ETCE.docx
+        anchor: 'Proxemics (Use of Space): Distance between people indicates formality, comfort, or authority'
+        evidence: Distance between people
+        part: proxemics
+      - file: V_SEM_3_to_5_units_ETCE.docx
+        anchor: 'Paralinguistics: Tone, pitch, volume, and pace of speech'
+        evidence: Tone, pitch
+        part: paralinguistics
+    notes: 'Use of space, and tone/pitch/volume/pace: two entries of the non-verbal types.'
+  - id: h2-s01
+    category: paraphrase
+    qtype: paraphrase
+    domain: code
+    origin: v3
+    question: Is there an add-on that stores earlier replies so repeated calls do not hit the network?
+    gold:
+      - file: docs/community/recommended.rst
+        anchor: '`CacheControl`_ is an extension that adds a full HTTP cache to Requests.'
+        evidence: full HTTP cache
+    notes: CacheControl, in the recommended packages page.
+  - id: h2-s02
+    category: paraphrase
+    qtype: paraphrase
+    domain: code
+    origin: v3
+    question: My server expects an unusual method that has no helper function. How do I send it?
+    gold:
+      - file: docs/user/advanced.rst
+        anchor: this would be the MKCOL method some WEBDAV servers use.
+        until: '    >>> r = requests.request(''MKCOL'', url, data=data)'
+        evidence: .request
+        part: verb
+    notes: Custom verbs through requests.request.
+  - id: h2-s03
+    category: paraphrase
+    qtype: paraphrase
+    domain: code
+    origin: v3
+    question: I am stuck on Python 2.7. Which release should I stay on?
+    gold:
+      - file: docs/community/faq.rst
+        anchor: No! As of Requests 2.28.0, Requests no longer supports Python 2.7.
+        until: have been unable to migrate should pin to `requests<2.28`.
+        evidence: requests<2.28
+        part: pin
+    notes: Pin to requests<2.28.
+  - id: h2-s04
+    category: paraphrase
+    qtype: paraphrase
+    domain: code
+    origin: v3
+    question: Why can connecting take about twice as long as the limit I gave?
+    gold:
+      - file: docs/user/advanced.rst
+        anchor: '.. note:: The connect timeout applies to each connection attempt to an IP address.'
+        until: addresses will have its perceived timeout *doubled*
+        evidence: doubled
+        part: why
+    notes: The connect timeout applies per IP address, e.g. IPv4 and IPv6.
+  - id: h2-s05
+    category: paraphrase
+    qtype: paraphrase
+    domain: code
+    origin: v3
+    question: How is the version number changed when a release only fixes bugs that were missed last time?
+    gold:
+      - file: docs/community/release-process.rst
+        anchor: A hotfix release will only include bug fixes that were missed when the project
+        until: '``v10.2.7`` the hotfix release would be versioned as ``v10.2.8``.'
+        evidence: v10.2.8
+        part: number
+    notes: 'Hotfix releases: v10.2.7 -> v10.2.8.'
+  - id: h2-s06
+    category: exact_identifier
+    qtype: exact_identifier
+    domain: code
+    origin: v3
+    question: guess_filename
+    gold:
+      - file: src/requests/utils.py
+        anchor: 'def guess_filename(obj: Any) -> str | None:'
+        evidence: guess_filename
+    notes: utils.guess_filename.
+  - id: h2-s07
+    category: exact_identifier
+    qtype: exact_identifier
+    domain: code
+    origin: v3
+    question: morsel_to_cookie
+    gold:
+      - file: src/requests/cookies.py
+        anchor: 'def morsel_to_cookie(morsel: Morsel[Any]) -> Cookie:'
+        evidence: morsel_to_cookie
+    notes: cookies.morsel_to_cookie.
+  - id: h2-s08
+    category: keyword
+    qtype: keyword
+    domain: docs
+    origin: v3
+    question: Phobos and Deimos
+    gold:
+      - file: space_planets_moons_advanced.txt
+        anchor: stretching over 4,000 km. Mars has two small moons, Phobos and Deimos.
+        evidence: Phobos and Deimos
+    notes: The two moons of Mars.
+  - id: h2-s09
+    category: misspelled
+    qtype: misspelled
+    domain: code
+    origin: v3
+    question: unquote_unresrved
+    gold:
+      - file: src/requests/utils.py
+        anchor: 'def unquote_unreserved(uri: str) -> str:'
+        evidence: unquote_unreserved
+    notes: Misspelling of unquote_unreserved.
+  - id: h2-s10
+    category: misspelled
+    qtype: misspelled
+    domain: docs
+    origin: v3
+    question: how many moons dose plutto have
+    gold:
+      - file: space_planets_moons_advanced.txt
+        anchor: Pluto is located in the Kuiper Belt and has five known moons.
+        evidence: five known moons
+    notes: Pluto has five known moons.
+  - id: h2-s11
+    category: paraphrase
+    qtype: paraphrase
+    domain: docs
+    origin: v3
+    question: How far are we from the middle of our own galaxy?
+    gold:
+      - file: space_planets_moons_advanced.txt
+        anchor: of stars. Our Solar System is located in the Orion Arm approximately
+        until: 26,000 light-years from the galactic center
+        evidence: 26,000 light-years
+        part: distance
+    notes: About 26,000 light-years.
+  - id: h2-l01
+    category: list_all
+    qtype: list_all
+    domain: code
+    origin: v3
+    question: List the OAuth 2 flows that the documentation links to.
+    gold:
+      - file: docs/user/authentication.rst
+        anchor: '* `Web Application Flow`_'
+        until: '* `Backend Application Flow`_'
+        evidence: Legacy Application Flow
+    notes: Four flows.
+  - id: h2-l02
+    category: list_all
+    qtype: list_all
+    domain: code
+    origin: v3
+    question: List all the steps for submitting code to the project.
+    gold:
+      - file: docs/dev/contributing.rst
+        anchor: 1. Fork the repository on GitHub.
+        until: 6. Send a GitHub Pull Request
+        evidence: Write tests that demonstrate your bug
+    notes: Six-step checklist.
+  - id: h2-l03
+    category: list_all
+    qtype: list_all
+    domain: docs
+    origin: v3
+    question: What are all the tips for writing a good project report?
+    gold:
+      - file: V_SEM_3_to_5_units_ETCE.docx
+        anchor: 4. Tips for Writing a Good Project Report
+        until: Ensure originality and avoid plagiarism.
+        evidence: avoid plagiarism
+    notes: Seven tips.
+  - id: h2-u01
+    category: unanswerable
+    qtype: unanswerable
+    domain: code
+    origin: v3
+    question: How do I cap the download speed of a transfer?
+    gold: []
+    notes: No bandwidth limiting anywhere in the corpus.
+  - id: h2-u02
+    category: unanswerable
+    qtype: unanswerable
+    domain: code
+    origin: v3
+    question: How do I resume a half-finished download from where it stopped?
+    gold: []
+    notes: No range or resume support is described (only a status-code alias).
+  - id: h2-u03
+    category: unanswerable
+    qtype: unanswerable
+    domain: code
+    origin: v3
+    question: Which setting makes the library use my own DNS server for lookups?
+    gold: []
+    notes: Only SOCKS-side DNS behaviour is described.
+  - id: h2-u04
+    category: unanswerable
+    qtype: unanswerable
+    domain: docs
+    origin: v3
+    question: How does the Adam optimizer adapt its step size?
+    gold: []
+    notes: The notes name only gradient descent variants.
+  - id: h2-u05
+    category: unanswerable
+    qtype: unanswerable
+    domain: docs
+    origin: v3
+    question: What is the diameter of Titan in kilometres?
+    gold: []
+    notes: Titan is described, its size is not.
+  - id: h2-u06
+    category: unanswerable
+    qtype: unanswerable
+    domain: docs
+    origin: v3
+    question: How should the agenda for a meeting be laid out?
+    gold: []
+    notes: The docx covers reports, manuals and presentations, not agendas.

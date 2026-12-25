@@ -277,7 +277,7 @@ No test needs an API key or downloads a model, so the suite is fast and costs no
 
 ```bash
 python -m pytest tests/ -q
-# 567 passed, 58 subtests passed
+# 626 passed, 58 subtests passed
 ```
 
 | Test file | Tests run | Test functions | Covers |
@@ -286,6 +286,10 @@ python -m pytest tests/ -q
 | `test_reranking.py` | 25 | 25 | Two-stage retrieval: min-max fusion, reranker batching and its 3 s budget, load failure, every fallback (no BM25, no reranker, reranker error or timeout, empty pool), a real 3-chunk Chroma store, log lines that never contain the question or chunk text, the startup warm-up |
 | `test_query_understanding.py` | 43 | 16 | Typo correction: misspellings of corpus words fixed; corpus words, English words and their inflections, code-like words, short words and first letters left alone; ambiguity and distance limits; the compact index against brute force; the retriever corrects only its search query and logs counts, never text; p95 under 20 ms on a 1,000-chunk store; the intent rules; the pre-registered multi-part trigger and its split |
 | `test_multi_part.py` | 8 | 8 | v4 Phase 5b: retrieval options for multi-part questions, gated by the trigger: untriggered questions unchanged, the split reranks each part within the same 20 pairs and budget, the LLM decomposer path, the wide pool's 40 pairs, the switch, the comparison's selection rule (R1, R2, the latency gate and the 3 s rerank budget), and the typo-correction switch |
+| `test_definition_lookup.py` | 20 | 11 | Definition lookup (off): definition lines in several languages, which names are followed, the token and chunk limits, unchanged top chunks, list questions left alone, and the recorded dev result that keeps it off |
+| `test_answer_prompt.py` | 15 | 12 | The system-instruction prompt (off): rules kept apart from documents, history and question, a document cannot close its block, the shipped prompt byte for byte unchanged, the prompt-injection cases and their scoring |
+| `test_final_v5.py` | 19 | 12 | The after-v4 runner: each dev rule can fail, the recorded gate reproduces and matches the shipped default, the rule after a holdout look, dated prices, the cost estimate, the spending cap |
+| `test_holdout2.py` | 5 | 5 | The second holdout: frozen, labelled as AI-written, no question reused |
 | `test_phase3_eval.py` | 31 | 21 | The Phase 3 measurement and the LLM rewrite comparison, and the Phase 4 report, offline: the pre-registered typo and noise rules, intent per class and confusions, the cost estimate from the cache, a fake-model run, criteria L3 and S1-S3 and the new-call guard, the small-document re-test's alternating order and latency gate, Phase 6's final-look guard, length flags, paired comparison and per-arm configuration, committed results without question text, and the committed holdout summary recomputed from its per-question verdicts |
 | `test_context_builder.py` | 13 | 13 | v4 Phase 4: pages rebuilt from overlapping chunks, neighbours on the same page (two when a list continues), the 12-chunk cap, an unchanged context when no neighbour is added, the small-document limit, the retriever's intent gate and its switch, and the resume case end to end on a real store with a fake LLM: on the shipped path a skills list spanning chunks reaches the model whole only with the list context (28 of 30 skills without it); with small-document mode on (the default), the whole document and "whole document" in the sources; the 2,000-token limit; the switch |
 | `test_repo_ingestion.py` | 47 | 22 | URL parsing and rejection, path traversal, symlink entries, archive filtering, size/count/bomb limits, repository metadata |
@@ -309,7 +313,7 @@ python -m pytest tests/ -q
 | `test_store_eviction.py` | 3 | 3 | Eviction against real ChromaDB: stops Chroma, closes its files, deletes the store, drops stale BM25 entries |
 | `test_lazy_ocr_import.py` | 1 | 1 | EasyOCR is not imported until a page actually needs OCR |
 
-"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py` and `test_phase3_eval.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 567 passed, with 58 subtests, from 469 test functions.
+"Tests run" comes from an actual `python -m pytest tests/ -q` run; "Test functions" is counted from the current source (`def test_*`, including class-based methods). The run reports more passes than functions because `test_repo_ingestion.py`, three of the benchmark files, `test_store_registry.py`, `test_example_repo.py`, `test_demo_key.py`, `test_response_cache.py`, `test_generation_eval.py`, `test_query_understanding.py`, `test_phase3_eval.py`, `test_definition_lookup.py`, `test_answer_prompt.py` and `test_final_v5.py` use `@pytest.mark.parametrize` to run one function over several cases, and `test_casual_detection.py`'s `subTest` blocks report separately. That is why `pytest -q` totals 626 passed, with 58 subtests, from 509 test functions.
 
 None of the benchmark tests assert on a measured, corpus-dependent number: they exercise the scoring and configuration code against fixed synthetic fixtures, since the actual benchmark numbers in [Evaluation](#evaluation) are measurements, not invariants, and move if the corpus does.
 
@@ -382,6 +386,7 @@ Hybrid-Retrieval-RAG-for-Documents-Code-and-Repositories/
 │   ├── store_paths.py           # Store directory naming and cleanup rules
 │   ├── query_understanding.py   # Typo correction against the corpus vocabulary; intent rules
 │   ├── context_builder.py       # Neighbour chunks, overlap-free merging, small-document mode
+│   ├── definition_lookup.py     # Definitions of names used in the top chunks (tested, off)
 │   ├── data/english_words.txt   # Protected English words (bert-base-uncased vocabulary, Apache-2.0)
 │   ├── hybrid_retrieval.py      # BM25 index, candidate pool, two-stage HybridRetriever
 │   ├── reranker.py              # Cross-encoder reranker: loading, time budget, warm-up
@@ -402,7 +407,7 @@ Hybrid-Retrieval-RAG-for-Documents-Code-and-Repositories/
 │
 ├── scripts/                      # Browser check of the sources toggle (fake LLM; not in the suite)
 │
-├── tests/                        # 562 passed, 58 subtests — no API key required
+├── tests/                        # 626 passed, 58 subtests — no API key required
 │
 └── chroma_db_*/                  # Per-chat vector stores (auto-created, gitignored)
     chroma_eval_*/                # Evaluation stores (separate namespace)
@@ -639,8 +644,9 @@ Full methodology, per-category breakdowns and the pre-registration log are in [`
 - **Evaluation scope.** The evaluation covers one repository (`psf/requests`), one embedding model (`all-MiniLM-L6-v2`) and one chunking configuration. Nothing in it transfers automatically to a different repository, language or embedder.
 - **The v2 comparisons are statistically underpowered.** Bucket 1 has 3 discordant pairs and Bucket 2 has 4, both below the 6 needed for significance at the effect sizes observed — the evaluation characterises retrieval behaviour precisely, it does not establish that hybrid beats or loses to dense-only on aggregate.
 - **Answers are graded by an AI, not by people.** A Gemini judge scored them and another AI (Claude) cross-checked it on 20 questions. See [Final results](#final-results-v4-holdout).
-- **Multi-part questions are weak.** A question that needs several separate passages often gets only some of them: 4 of 9 were fully correct on holdout, 2 of 15 on dev. The options tried for this (splitting the question, a wider candidate pool) did not pass their criteria, so none is on.
-- **The holdout is used up.** Any new tuning needs a new held-out question set before its result can be trusted.
+- **Multi-part questions are weak.** A question that needs several separate passages often gets only some of them: 4 of 9 were fully correct on holdout, 2 of 15 on dev. The options tried for this (splitting the question, a wider candidate pool, looking up definitions) did not pass their criteria, so none is on.
+- **Instructions hidden in a document can steer the answer.** In 11 made-up cases, the current prompt followed the hidden instruction in 7. The model has no tools, so the effect is limited to the text of the answer, but treat answers about documents you do not trust with care. A prompt that separates the rules from the documents obeyed 1 of 11 and also scored higher on dev, but it failed a pre-registered list check by one question, so it is off ([docs/DECISIONS.md](docs/DECISIONS.md), "After v4").
+- **The first holdout is used up.** A second one (44 questions, AI-written, not human validated) is frozen and has not been scored yet.
 - **Follow-up questions are not evaluated.** Every benchmark question is the first message of a chat; the step that rewrites follow-ups is unmeasured.
 - **One query's ranking is not reproducible run-to-run** (traced to Chroma rewriting its own SQLite file on open/query), giving Bucket 1 Hit@1 a ±1-query band.
 - **The embedding model is trained on prose, not code.** `all-MiniLM-L6-v2` is weaker at code semantics than a code-specific model, which is part of why the lexical side matters for repositories.
@@ -675,7 +681,8 @@ Full methodology, per-category breakdowns and the pre-registration log are in [`
 
 - **Vocabulary-mismatch retrieval** — `doc_paraphrase` queries score 20% across every retrieval method in the current evaluation, retrieving the right document but the wrong section; the evaluation's own conclusion is that this, not exact-match failure, is where retrieval work would actually pay off
 - **Multi-part questions** — the weakest area in the final evaluation; the wider candidate pool needs a faster reranker or more CPU to fit the time budget
-- **Human validation of the answer grades**, and a new held-out question set for any further tuning
+- **Resistance to instructions hidden in documents** — the system-instruction prompt is built and off; another attempt needs new criteria fixed in advance
+- **Human validation of the answer grades** and of the second holdout
 - **A properly-powered significance test** — both evaluation buckets sit below the discordant-pair count needed for significance; settling the dense-vs-hybrid question would need a larger query set or a corpus where the methods diverge more
 - **Per-query BM25 relevance gating** — a pre-registered test showed a promising but statistically inconclusive gain on the document bucket (87.2% → 92.3%, n=39); worth revisiting with more data before adopting
 - **Repository manifest document** — a synthetic index of file paths so structural questions about a repository have something to retrieve

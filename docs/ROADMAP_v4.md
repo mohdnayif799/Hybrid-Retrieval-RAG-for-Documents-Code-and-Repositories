@@ -2,7 +2,8 @@
 
 Status: **CLOSED (2026-12-25).** Every phase is finished; each one's status is
 in its section, and the final numbers are under Phase 6. The rest of this file
-is the plan as it was written. Each phase got its
+is the plan as it was written. What was tried afterwards is at the end, under
+"After v4". Each phase got its
 own branch and PR, cut from the latest `main`. Each stops for approval, then
 merges with a merge commit once CI is green, after which the deploy and the
 live `/_stcore/health` are checked.
@@ -862,3 +863,16 @@ These override the phase descriptions above where they differ.
 [aa]: https://artificialanalysis.ai/models/gemini-3-5-flash-lite
 [dm]: https://deepmind.google/models/gemini/flash-lite/
 [gc]: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite
+
+## After v4 (2026-12-25): two features tried, neither switched on
+
+Criteria and numbers: DECISIONS.md, "After v4".
+
+| Feature | Dev result | Status |
+|---|---|---|
+| **Definition lookup** for multi-part questions | 4/15 complete, needed 6/15 | **Off.** Even with every definition one hop away added, 4/15 |
+| **System-instruction prompt** | Correct 83 → 91 of 113, injections obeyed 7 → 1 of 11, but list questions 7/7 → 6/7, needed 7/7 | **Off.** Failed one of five rules |
+
+* A **second holdout** (44 questions, 24 multi-part, AI-written, not human
+  validated) is frozen. Nothing passed on dev, so it has not been scored.
+* All evaluation has cost about $1.83 of the $2.50 cap.

@@ -48,6 +48,29 @@ PRICES: dict[str, tuple[float, float]] = {
     "gemini-3.7-flash": (0.75, 3.75),
 }
 
+# Announced price changes: (first day at the new price, UTC), (input, output).
+# The judge's introductory price ends with 2026.
+PRICE_CHANGES: dict[str, tuple[str, tuple[float, float]]] = {
+    "gemini-3.7-flash": ("2027-01-01", (1.50, 7.50)),
+}
+
+
+def prices_on(day: str, prices: dict | None = None) -> dict:
+    """
+    The price list as of ``day`` (YYYY-MM-DD). Only a model still at a price
+    from this file is moved to its dated price; an override stays.
+    """
+    out = dict(PRICES if prices is None else prices)
+    for model, (start, later) in PRICE_CHANGES.items():
+        if out.get(model) in (PRICES.get(model), later):
+            out[model] = later if day >= start else PRICES[model]
+    return out
+
+
+def today_utc() -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
 RETRYABLE_CODES = {429, 500, 503, 504}
 
 
@@ -154,8 +177,8 @@ class Cache:
         total = 0.0
         for rec in self.records.values():
             u = rec.get("usage") or {}
-            total += Usage(u.get("prompt", 0), u.get("output", 0),
-                           u.get("thoughts", 0)).cost(rec.get("model", ""), prices)
+            total += Usage(u.get("prompt", 0), u.get("output", 0), u.get("thoughts", 0)).cost(
+                rec.get("model", ""), prices_on(rec.get("created", "")[:10], prices))
         return total
 
     def put(self, record: dict) -> None:
@@ -328,10 +351,15 @@ class CachedLLM:
 
 def bind(llm: CachedLLM, model: str, purpose: str, *, sample: int = 0,
          config: dict | None = None, on_reply: Callable[[Reply], None] | None = None):
-    """A ``prompt -> object with .text`` callable, the shape build_rag_chain takes."""
+    """
+    A ``prompt -> object with .text`` callable, the shape build_rag_chain takes.
+    A system instruction goes into the call's config, so it is part of the
+    cache key; calls without one keep the keys they always had.
+    """
 
-    def call(prompt: str) -> Reply:
-        reply = llm(model, purpose, prompt, config=config, sample=sample)
+    def call(prompt: str, system: str | None = None) -> Reply:
+        conf = {**(config or {}), "system_instruction": system} if system else config
+        reply = llm(model, purpose, prompt, config=conf, sample=sample)
         if on_reply is not None:
             on_reply(reply)
         return reply
